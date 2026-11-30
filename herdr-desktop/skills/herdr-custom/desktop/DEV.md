@@ -91,6 +91,17 @@ my-agents 가 3초마다 `hc get` 으로 읽어 `shared("agent.msgs")` 로 내�
 - 세션 찾기: `focused().terminal` → `terminals()` 의 `labels["claude.session"]`. 원격 주소는 `<기기>/tNN` 이라 `readTextFile(<홈 기준 상대 경로>, { on: 기기 })`, 이 PC 는 `appHome()` 의 `\.config\herdr-app` 앞을 홈으로 본다(HERDR_APP_HOME 을 바꾼 PC 는 못 찾음).
 - `checking` 은 앱 0.1.16 부터라 이름으로 import 하지 않는다(`tests/test_resume_all.py::test_no_named_import_of_0116_only_exports` 가 assets 전부를 본다).
 
+## 세션 갈래 (claude-branch, 0.17.0)
+
+- 왜: claude 안 `/branch` 는 지금 프로세스가 새 갈래 세션으로 넘어가, 원래 세션을 쓰려면 다른 터미널에서 `claude --resume <원래 id>` 를 쳐야 했다.
+- 방식: 지금 탭에 `/branch` 를 치지 않는다 — `hc send` 로는 슬래시 명령이 안 먹고, Claude 가 일하는 중이면 못 친다. 대신 `claude --resume <id> --fork-session`(대화를 복사해 새 세션 id 로 엶 = `/branch` 와 같은 일)을 **새 탭**에서 연다. 그래서 지금 탭 = 원래 세션, 새 탭 = 갈래(사용자 결정 2026-11-30, 새 탭 이름은 안 붙임 — 앱 기본 번호 → Claude 제목).
+- 구성: 팝업 mod `assets/claude-branch/`(place none, dialog) + my-tabs 의 `Branch` 버튼(`BRANCH_PATCHES`, mod 가 있을 때만). 팝업은 열리자마자 일하고, 되면 알림 + `closeOverlay`, 안 되면 까닭을 그린다. `checking()` 이면 아무것도 안 한다(`herdr-app check` 가 init 을 진짜로 돌림).
+- 세션 id = `focused().terminal` 의 이름표 `claude.session`. 옵션·폴더 = `hc(["get", 주소, "--json"])` 의 `foreground`(지금 도는 프로세스의 argv·cwd — `terminals()` 엔 없음). foreground 가 claude(.exe) 가 아니면 멈춘다. 셸만 남은 탭은 Resume 쪽이 맡는다.
+- 물려줄 옵션은 허용 목록(`KEEP_FLAGS`·`KEEP_VALUE_FLAGS`): 권한(`--dangerously-skip-permissions`·`--allow-dangerously-skip-permissions`·`--permission-mode`)·`--model`·`--add-dir`·`--plugin-dir`·`--settings`·`--mcp-config`. 세션을 정하는 `--resume`·`-c`·`--session-id`·`--fork-session`·`-p` 와 첫 메시지는 뺀다. 창 안에서 Shift+Tab 으로 바꾼 권한 모드는 안 따라간다(시작 옵션 기준).
+- 갈래 이름(사용자 결정 2026-11-30): 갈래는 `/rename` 이름까지 복사해 탭·`/resume` 목록이 원래와 똑같아져서 `--name "<원래 이름>_br"` 을 붙인다(이미 있는 탭 이름이면 `_br2`, `_br3` …, 갈래의 갈래는 뒤 번호만 올림). 원래 이름 = `hc get` 의 `title`(Claude 가 내보내는 창 제목, 일하는 중 표시 ✳·점자 스피너는 뗌), 없거나 `Claude Code` 같은 기본 제목이면 이름 붙인 탭 이름, 그것도 없으면 `--name` 없이. 창 제목이 바뀌면 탭 이름은 title-sync 가 따라간다. `/resume` 목록의 `HEAD` 는 git 브랜치 칸(폴더가 git 저장소가 아니면 늘 HEAD)이라 손댈 수 없다.
+- 새 탭: `run("tab.new", {space, folder, argv, focus: true})`. `focus: true` 면 **지금 탭 바로 오른쪽**에 생긴다(2026-11-30 `herdr-app do` 로 확인 — `focus: false` 는 맨 끝). argv 는 앱이 대화형 셸로 감싸 돌리므로(`powershell -NoExit -Command "& 'claude' …"`) claude 를 끝내도 셸이 남는다. 새 claude 가 시작하면 세션 이름표 훅이 새 id 를 단다.
+- 원격 기기 탭은 뺐다(`tab.new` 가 그 기기에 열리는지 미확인).
+
 ## 예전 ccd-key (0.9.0 에 뺌)
 
 Ctrl+N 을 mod(`ccd-key.new`)가 받아 `tab.new {argv: claude --dangerously-skip-permissions}` 로 열었다. mod 파일을 다시 쓰거나 앱을 오래 켜 두면 키가 안 닿는 일이 잦아 뺐다. `install_newtab_key.py` 가 단축키(`ccd-key.new`)·레이아웃 칸·`mods/ccd-key/` 를 치우고 Ctrl+N 을 앱 자체 `tab.new` 로 건다. **키를 먼저 옮기고 칸을 뺀다** — 단축키가 mod 를 가리키는 동안엔 앱이 칸을 스스로 다시 넣는다.

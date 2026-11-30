@@ -9,6 +9,7 @@
   python install_tabs_agent_name.py --remove   # 기본 tabs 로 되돌림 (my-tabs 폴더는 남김)
 설치할 때마다 원본 mods/tabs/main.js 에서 다시 고쳐 덮어쓴다(patchlib).
 resume-all(install_resume_all.py 가 깖)이 있으면 우상단 Files 왼쪽에 Resume 버튼을 넣는다 — 없는데 가리키면 버튼이 아무것도 안 하므로 있을 때만.
+claude-notes·claude-branch 도 같은 식으로 Notes·Branch 버튼(그 mod 가 있을 때만).
 """
 import os
 import sys
@@ -117,6 +118,23 @@ NOTES_PATCHES = [
 ]
 
 
+BRANCH_MOD = "claude-branch"
+# 우상단 Files 왼쪽 Branch 버튼 → claude-branch 팝업(열리자마자 보고 있는 세션을 새 탭에 --fork-session 으로 띄우고 닫힘).
+BRANCH_PATCHES = [
+    (FILES_BUTTON, NL.join([
+        '      // [herdr-custom claude-branch] 보고 있는 Claude 세션을 새 탭에 갈래로',
+        '      .child(h_flex().id("claude-branch").h(26).px(8).gap(5).flex_none().items_center().rounded(6)',
+        '        .text_size(12).bg(t.chrome).text_color(t.muted).hover(s => s.bg(t.hover)).on_mouse_down("left", stop)',
+        '        .on_click(() => openOverlay({ mod: "%s", kind: "dialog", width: 460, height: 150 }))' % BRANCH_MOD,
+        '        .child(svg("mods/%s/branch.svg").size(14)).child("Branch"))' % BRANCH_MOD,
+        FILES_BUTTON])),
+]
+
+
+def has_branch() -> bool:
+    return os.path.exists(mod_js(BRANCH_MOD))
+
+
 def has_notes() -> bool:
     return os.path.exists(mod_js(NOTES_MOD))
 
@@ -127,7 +145,8 @@ def has_resume() -> bool:
 
 
 def patches() -> list:
-    return PATCHES + (RESUME_PATCHES if has_resume() else []) + (NOTES_PATCHES if has_notes() else [])
+    return (PATCHES + (RESUME_PATCHES if has_resume() else []) + (NOTES_PATCHES if has_notes() else [])
+            + (BRANCH_PATCHES if has_branch() else []))
 
 
 def patched(src: str) -> str:
@@ -139,8 +158,9 @@ def patched(src: str) -> str:
 
 def wiring() -> str:
     extra = addons.summary(CLONE)
-    return "Resume 버튼 %s / Notes 버튼 %s%s" % ("있음" if has_resume() else "없음(resume-all 미설치)",
-                                              "있음" if has_notes() else "없음(claude-notes 미설치)", " / " + extra if extra else "")
+    return "Resume 버튼 %s / Notes 버튼 %s / Branch 버튼 %s%s" % (
+        "있음" if has_resume() else "없음(resume-all 미설치)", "있음" if has_notes() else "없음(claude-notes 미설치)",
+        "있음" if has_branch() else "없음(claude-branch 미설치)", " / " + extra if extra else "")
 
 
 register(BASE, CLONE, patched)
@@ -155,7 +175,7 @@ def plan() -> Plan:
 
 
 def refresh() -> None:
-    """resume-all·claude-notes 를 만들거나 지운 뒤 부른다 — my-tabs 가 이미 있으면 버튼만 다시 맞춘다(레이아웃은 안 건드림)."""
+    """resume-all·claude-notes·claude-branch 를 만들거나 지운 뒤 부른다 — my-tabs 가 이미 있으면 버튼만 다시 맞춘다(레이아웃은 안 건드림)."""
     if not os.path.exists(mod_js(CLONE)):
         return
     st = evaluate(safe_plan(FEATURE, plan))

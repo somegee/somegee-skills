@@ -1,6 +1,6 @@
 # herdr 데스크톱 앱 커스텀 (Windows)
 
-herdr 데스크톱 앱(herdr-app)에 아래 9가지를 깔아 주는 묶음입니다. **기능마다 상태를 보고, 낡았거나 없는 것만 고칩니다** — 이미 최신인 기능의 파일은 건드리지 않습니다(다시 쓰면 그 직후 단축키가 잠깐 안 먹는 일이 있었음).
+herdr 데스크톱 앱(herdr-app)에 아래 기능들을 깔아 주는 묶음입니다. **기능마다 상태를 보고, 낡았거나 없는 것만 고칩니다** — 이미 최신인 기능의 파일은 건드리지 않습니다(다시 쓰면 그 직후 단축키가 잠깐 안 먹는 일이 있었음).
 다른 PC 에서도 이 폴더를 통째로 옮겨 `1_설치.bat` 을 더블클릭하면 됩니다.
 
 | # | 기능 | 어디서 보이나 |
@@ -15,6 +15,7 @@ herdr 데스크톱 앱(herdr-app)에 아래 9가지를 깔아 주는 묶음입�
 | 8 | **우상단 `Resume` — 종료된 Claude 세션 일괄 이어하기** — 재부팅·로그아웃 뒤 herdr 를 켜면 탭은 그대로인데 claude 는 꺼지고 셸만 남습니다. Files 왼쪽 `Resume` 버튼(이어할 세션이 있으면 강조 + `Resume 3` 처럼 개수)을 누르면 그런 탭 목록이 뜨고(마지막 답변 시각·권한 모드, 최근 순), 고른 탭마다 `claude --resume` 으로 이전 대화를 엽니다. 권한 옵션(`--dangerously-skip-permissions` 등)은 대화 기록을 보고 자동으로 붙입니다. 일부러 끈 세션은 줄 오른쪽 `삭제`로 목록에서 뺍니다(탭·대화 기록은 남음). 이 PC 탭만 | 우상단 |
 | 9 | **앱 설정** — 어두운 화면 + 사용 통계 안 보냄 (`settings.json` 의 `appearance`·`telemetry` 두 항목만, 되돌리면 적용 전 값) | 앱 전체 |
 | 10 | **우상단 `Notes` — 보고 있는 Claude 세션의 notes 를 오른쪽 패널에서** — notes 플러그인(0.22.0+)은 herdr 안에서 TUI 옆 창을 숨기므로, Files 왼쪽 `Notes` 를 누르면 오른쪽 패널(Files·Changes 자리)에 지금 보고 있는 세션의 목표·할 일·결과물·메모가 보입니다(보기만, 2초마다 새로 읽음). 다른 탭을 누르면 그 세션 노트로 바뀝니다 | 우상단 |
+| 11 | **우상단 `Branch` — 보고 있는 Claude 세션을 새 탭에 갈래로** — claude 안 `/branch` 는 지금 창이 새 갈래로 넘어가서, 원래 세션을 계속 쓰려면 다른 터미널을 열어 `--resume` 해야 했습니다. Files 왼쪽 `Branch` 를 누르면 지금 탭은 원래 세션 그대로 두고, 바로 오른쪽 새 탭에서 `claude --resume <id> --fork-session`(지금까지 대화를 복사한 새 세션)을 엽니다. 갈래 이름은 `<원래 이름>_br`(이미 있으면 `_br2` …)로 붙어 탭과 `/resume` 목록에서 구분됩니다. 지금 claude 를 켤 때 쓴 권한·모델 옵션(`--dangerously-skip-permissions`·`--permission-mode`·`--model` 등)을 그대로 붙입니다. Claude 가 일하는 중에도 됩니다. 이 PC 탭만 | 우상단 |
 
 4·5·7번(좌하단 Agents·상단 탭·좌상단 Spaces)에서 **'끝남' 세션은 눌러 봐도 끝남(채운 점)으로 남고, 다른 세션을 누를 때 '쉬는 중'(빈 동그라미)으로 바뀝니다**(앱 기본은 누르는 순간 바뀜 — 표시만 늦춤).
 
@@ -35,7 +36,7 @@ herdr 데스크톱 앱(herdr-app)에 아래 9가지를 깔아 주는 묶음입�
 
 여러 번 실행해도 결과는 같습니다(최신이면 `변경 없음`, 파일 시각도 그대로).
 
-- 기능 이름: `title-sync`(1·2) · `image-paste`(3) · `my-agents`(4) · `my-tabs`(5) · `newtab-key`(6) · `my-spaces`(7) · `resume-all`(8 — 버튼은 5번 `my-tabs` 안에 있어 둘 다 필요) · `claude-notes`(10 — 버튼은 5번 안)
+- 기능 이름: `title-sync`(1·2) · `image-paste`(3) · `my-agents`(4) · `my-tabs`(5) · `newtab-key`(6) · `my-spaces`(7) · `resume-all`(8 — 버튼은 5번 `my-tabs` 안에 있어 둘 다 필요) · `claude-notes`(10 — 버튼은 5번 안) · `claude-branch`(11 — 버튼은 5번 안)
 - **손으로 고친 흔적**: 설치본 mod 파일을 직접 고쳐 둔 경우입니다(설치 기록 `%USERPROFILE%\.config\herdr-app\.herdr-custom\installed.json` 과 비교). 그대로 두고 멈추며, 덮으려면 `--apply <이름> --force` — 덮기 전에 `.herdr-custom\backup\<시각>\` 로 백업합니다.
 - 기능 하나만: `python scripts\install_<…>.py --status` / `--dry-run` / (옵션 없음 = 적용) / `--remove` 이 PC 의 앱 설정 폴더는 `%USERPROFILE%\.config\herdr-app\` 입니다.
 
@@ -51,6 +52,7 @@ herdr 데스크톱 앱(herdr-app)에 아래 9가지를 깔아 주는 묶음입�
 | 6 | `Ctrl+N` → 지금 공간에 새 터미널 탭 **하나** |
 | 8 | 우상단 Files 왼쪽에 흐린 `Resume` → herdr **밖** PowerShell 에서 `hc server stop` → `hc server start`(재부팅과 같은 상태, 일하던 Claude 의 진행 중 답변은 잘림) → `Resume N` 으로 강조 → 누르면 팝업에 탭별 마지막 답변 시각·권한 배지 → `선택한 N개 이어하기`(Enter) → 각 탭에서 claude 가 이전 대화로 열리고 버튼 숫자가 줄어듦. 가볍게: 아무 셸 탭에 `hc label <t> claude.session=<기존 세션 id> claude.project=<기록 폴더 이름>` → `Resume 1` (끝나면 그 탭 닫기) |
 | 10 | Claude 탭을 누른 채 우상단 `Notes` → 오른쪽 패널에 그 세션 notes 탭(목표·할 일·메모) → 다른 Claude 탭을 누르면 2초 안에 그 세션 노트로 → `Notes` 한 번 더 누르면 접힘 |
+| 11 | Claude 탭을 누른 채 우상단 `Branch` → 바로 오른쪽 새 탭에 같은 대화가 `<원래 이름>_br` 이름으로 열림(`/status` 로 보면 세션 id 가 다름) → 원래 탭에서도 계속 이어서 쓸 수 있음 / 셸 탭·다른 기기 탭에서 누르면 까닭이 뜸(Esc 로 닫기) |
 | 4·5·7 | 다른 세션에 있을 때 끝난(채운 점) 세션을 누름 → **계속 채운 점**(탭 점·공간 점도 그대로) → 다른 세션을 누르면 그때 빈 동그라미 |
 | 7 | 좌상단 공간 줄 왼쪽 ▾ 누르면 세션 목록이 접히고(▸) 다시 누르면 펼쳐짐 — 이때 **선택된 공간은 안 바뀜** / 세션 줄 누르면 그 창으로 이동 / 앱 껐다 켜도 펼침·접힘 그대로 / 공간을 끌어 순서 바꾸기도 그대로 됨 / 세션 없는 공간엔 버튼 없음 / 세션 줄을 다른 공간 줄로 끌면 그 줄에 점선 → 놓으면 그 공간으로 넘어가고 대화가 그대로 이어지며 탭 이름도 그대로 / 다시 원래 공간으로 끌어 옮기기 / 같은 공간 안에서 세션 줄을 다른 세션 줄 위로 끌면 그 줄에 점선 → 놓으면 그 탭 자리로 순서가 바뀜(상단 탭 순서도 같이, 0.7.2) / 목록 밖에 놓으면 취소 |
 
@@ -59,7 +61,7 @@ herdr 데스크톱 앱(herdr-app)에 아래 9가지를 깔아 주는 묶음입�
 ## 상태 확인 · 되돌리기
 
 - **`2_상태확인.bat`** — 아무것도 바꾸지 않고 기능별 상태만 보여 줌 (`python setup.py --status`, `--json` 가능)
-- **`3_되돌리기.bat`** — 전부 해제하고 기본 레이아웃(`main`)으로 돌아감. 복제본 파일은 남겨 둠(`mods\resume-all\`·`mods\claude-notes\` 만 지움)
+- **`3_되돌리기.bat`** — 전부 해제하고 기본 레이아웃(`main`)으로 돌아감. 복제본 파일은 남겨 둠(`mods\resume-all\`·`mods\claude-notes\`·`mods\claude-branch\` 만 지움)
 - **각자 덧붙인 기능**(복제본에 넣은 내 버튼·코드)은 `%USERPROFILE%\.config\herdr-app\.herdr-custom\addons\<이름>.json` 에 적어 두면 다시 설치해도 지켜집니다 — 꼴은 `scripts\addons.py` 맨 위. 이 폴더는 되돌리기도 안 건드립니다
 - **완전 삭제** — 되돌리기 후 `%USERPROFILE%\.config\herdr-app\` 에서 `layouts\my-main.json`, `mods\my-agents\`, `mods\my-tabs\`, `mods\my-spaces\` 를 지움
 - 화면이 망가졌을 때 비상 탈출: 앱에서 **`Ctrl+Alt+Shift+Esc`** (기본 화면으로 복귀)
@@ -98,6 +100,8 @@ herdr-custom/
 │   ├── install_tabs_agent_name.py  5
 │   ├── install_newtab_key.py       6 (예전 Ctrl+N 새 Claude 탭 치우기 포함)
 │   ├── install_resume_all.py       8 (버튼은 5번 my-tabs 가 넣음)
+│   ├── install_claude_notes.py     10 (버튼은 5번 my-tabs 가 넣음)
+│   ├── install_claude_branch.py    11 (버튼은 5번 my-tabs 가 넣음)
 │   ├── done_hold.py                4·5·8 공용: '끝남'을 다른 세션 누를 때까지 끝남으로 보이기
 │   ├── mark_done.py                4: Agents 줄 우클릭 「끝남으로 표시」(herdr.seen=turn-1)
 │   ├── install_spaces_tree.py      8
@@ -108,6 +112,7 @@ herdr-custom/
 └── assets/
     ├── title-sync/                 mod 원본 (main.js, mod.json)
     ├── image-paste/                mod 원본 + clipimg.cs (설치 때 빌드)
+    ├── claude-branch/              11 팝업 mod (main.js, mod.json, branch.svg) — 새 탭에 --fork-session
     ├── claude-notes/               오른쪽 패널 mod (main.js, mod.json, notes.svg) — notes 읽기만
     └── resume-all/                 9 팝업 mod (main.js, read_sessions.ps1 — 대화 기록 읽기만, mod.json, resume.svg)
 ```
