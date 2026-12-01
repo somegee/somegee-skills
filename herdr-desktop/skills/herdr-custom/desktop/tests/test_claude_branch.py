@@ -119,6 +119,42 @@ def test_branch_argv(tmp_path):
 
 
 @pytest.mark.skipif(not NODE, reason="node 없음")
+def test_claude_under_shell(tmp_path):
+    """Windows 셸 탭: foreground 가 셸이라 셸 아래 claude 프로세스 CommandLine 에서 argv 를 찾는다."""
+    procs = [
+        {"ProcessId": 10, "ParentProcessId": 1, "Name": "pwsh.exe", "CommandLine": "pwsh.exe"},
+        {"ProcessId": 11, "ParentProcessId": 10, "Name": "claude.exe",
+         "CommandLine": '"C:\\x y\\claude.exe" --resume abc --dangerously-skip-permissions'},
+        {"ProcessId": 20, "ParentProcessId": 1, "Name": "pwsh.exe", "CommandLine": "pwsh.exe"},
+        {"ProcessId": 21, "ParentProcessId": 20, "Name": "cmd.exe", "CommandLine": 'cmd /c "C:\\npm\\claude.cmd" --model opus'},
+        {"ProcessId": 22, "ParentProcessId": 21, "Name": "node.exe",
+         "CommandLine": '"C:\\node\\node.exe" "C:\\npm\\node_modules\\@anthropic-ai\\claude-code\\cli.js" --model opus'},
+        {"ProcessId": 30, "ParentProcessId": 1, "Name": "pwsh.exe", "CommandLine": "pwsh.exe"},
+        {"ProcessId": 31, "ParentProcessId": 30, "Name": "node.exe", "CommandLine": "node server.js"},
+    ]
+    script = "const herdrApi = {};\n" + mod_pure_source() + "\n".join([
+        "const procs = %s;" % json.dumps(procs),
+        "const split = splitCommandLine(procs[1].CommandLine);",
+        "console.log(JSON.stringify({",
+        "  split, kept: keptFlags(split), empty: splitCommandLine(''), quotedEmpty: splitCommandLine('a \"\" b'),",
+        "  native: findClaudeArgv(procs, 10), npm: findClaudeArgv(procs, 20), other: findClaudeArgv(procs, 30),",
+        "  none: findClaudeArgv(procs, 99), nullList: findClaudeArgv(null, 10),",
+        "}));",
+    ])
+    p = tmp_path / "under.mjs"
+    p.write_text(script, encoding="utf-8")
+    r = subprocess.run([NODE, str(p)], capture_output=True, text=True, encoding="utf-8", timeout=30)
+    assert r.returncode == 0, r.stderr
+    got = json.loads(r.stdout)
+    assert got["split"] == ["C:\\x y\\claude.exe", "--resume", "abc", "--dangerously-skip-permissions"]
+    assert got["kept"] == ["--dangerously-skip-permissions"]
+    assert got["empty"] == [] and got["quotedEmpty"] == ["a", "", "b"]
+    assert got["native"][0] == "C:\\x y\\claude.exe"
+    assert got["npm"] == ["claude", "--model", "opus"]
+    assert got["other"] is None and got["none"] is None and got["nullList"] is None
+
+
+@pytest.mark.skipif(not NODE, reason="node 없음")
 def test_mod_parses(tmp_path):
     p = tmp_path / "main.mjs"
     shutil.copy(MAIN_JS, p)

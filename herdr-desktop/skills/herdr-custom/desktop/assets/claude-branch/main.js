@@ -8,13 +8,14 @@
 // Claude 가 일하는 중에도 된다.
 //
 // 세션 id 는 이름표 claude.session(herdr-desktop 훅), 옵션·폴더는 그 터미널에서 지금 도는 claude 프로세스
-// (hc get --json 의 foreground.argv·cwd)에서 읽는다. 이 PC 터미널만(원격 기기 탭은 안내만).
+// (hc get --json 의 foreground.argv·cwd)에서 읽는다. Windows 에서 셸에 claude 를 쳐서 켠 탭은 foreground 가 셸로 잡혀서
+// 셸 아래(3단계까지) claude 프로세스의 CommandLine 을 읽는다(폴더는 셸 cwd). 이 PC 터미널만(원격 기기 탭은 안내만).
 // 열 때: my-tabs 의 Branch 버튼 → openOverlay({ mod: "claude-branch", kind: "dialog", ... }).
 // 열리자마자 갈래를 만들고, 되면 알림을 띄우고 닫힌다. 안 되면 까닭을 보여 준다(Esc 로 닫힘).
 
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { focused, terminals, spaces, hc, run, props, closeOverlay, theme, notify } from "herdr";
+import { focused, terminals, spaces, hc, exec, run, props, closeOverlay, theme, notify } from "herdr";
 import * as herdrApi from "herdr";
 
 // checking() 은 앱 0.1.16 부터 있다. 이름으로 import 하면 0.1.15 에선 mod 가 아예 안 뜬다 → 없으면 늘 false.
@@ -71,6 +72,44 @@ export function branchArgv(session, fgArgv, name) {
   return ["claude", "--resume", session, "--fork-session", ...(name ? ["--name", name] : []), ...keptFlags(fgArgv)];
 }
 
+// Windows 는 셸에 claude 를 쳐서 켠 탭의 foreground 가 셸(pwsh)로 잡힌다 → 셸 아래 claude 프로세스를 찾는다.
+// Win32_Process.CommandLine 을 argv 로 나눈다(큰따옴표로 묶인 공백 경로까지).
+export function splitCommandLine(s) {
+  const out = [];
+  let cur = "", quoted = false, has = false;
+  for (const ch of String(s ?? "")) {
+    if (ch === '"') { quoted = !quoted; has = true; continue; }
+    if (!quoted && /\s/.test(ch)) { if (has) { out.push(cur); cur = ""; has = false; } continue; }
+    cur += ch; has = true;
+  }
+  if (has) out.push(cur);
+  return out;
+}
+
+const CHILD_DEPTH = 3; // 셸 → claude.exe(네이티브) 또는 셸 → cmd(claude.cmd) → node(npm 설치판)
+const NODE_RE = /^node(\.exe)?$/i;
+const CLI_JS_RE = /claude-code[\\/].*cli\.m?js$/i;
+
+// 프로세스 목록 [{ProcessId, ParentProcessId, Name, CommandLine}] 에서 rootPid 아래(CHILD_DEPTH 단계까지) claude 의 argv.
+export function findClaudeArgv(list, rootPid) {
+  const procs = [].concat(list ?? []).filter((p) => p && p.ProcessId);
+  let level = [Number(rootPid)];
+  for (let depth = 0; depth < CHILD_DEPTH && level.length; depth++) {
+    const kids = procs.filter((p) => level.includes(Number(p.ParentProcessId)));
+    for (const p of kids) {
+      let argv = splitCommandLine(p.CommandLine);
+      if (NODE_RE.test(String(p.Name ?? ""))) { // npm 설치판: node …\claude-code\cli.js <옵션>
+        const i = argv.findIndex((a) => CLI_JS_RE.test(a));
+        if (i < 0) continue;
+        argv = ["claude", ...argv.slice(i + 1)];
+      }
+      if (CLAUDE_EXE_RE.test(String(argv[0] ?? ""))) return argv;
+    }
+    level = kids.map((p) => Number(p.ProcessId));
+  }
+  return null;
+}
+
 // ---- 지금 보고 있는 터미널 ----
 
 function currentTarget() {
@@ -93,6 +132,21 @@ async function terminalInfo(address) {
   return JSON.parse(res.stdout || "{}");
 }
 
+// foreground 가 셸이면 그 아래 claude 를 찾아 { argv, cwd } (cwd 는 셸 것 — Win32_Process 로는 자식 cwd 를 못 읽음).
+const PS_LIST = "[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false); "
+  + "Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(claude|node|cmd|pwsh|powershell)(\\.exe)?$' } "
+  + "| Select-Object ProcessId,ParentProcessId,Name,CommandLine | ConvertTo-Json -Compress";
+const PS_TIMEOUT_MS = 15000;
+
+async function claudeUnder(shell) {
+  const pid = Number(shell?.pid);
+  if (!pid) return null;
+  const res = await exec("powershell", ["-NoProfile", "-Command", PS_LIST], { timeout: PS_TIMEOUT_MS });
+  if (res.code !== 0 || !res.stdout.trim()) return null;
+  const argv = findClaudeArgv(JSON.parse(res.stdout.trim()), pid);
+  return argv ? { argv, cwd: shell.cwd } : null;
+}
+
 function takenNames() {
   return spaces().flatMap((s) => (s.tabs ?? []).map((tb) => tb.name));
 }
@@ -108,7 +162,8 @@ export default class ClaudeBranch extends View {
     cx.spawn(async (cx) => {
       try {
         const info = await terminalInfo(target.address);
-        const fg = info.foreground ?? null;
+        let fg = info.foreground ?? null;
+        if (!isClaudeProcess(fg)) fg = (await claudeUnder(fg ?? info).catch(() => null)) ?? fg;
         if (!isClaudeProcess(fg)) throw new Error("이 탭에서 Claude 가 돌고 있지 않습니다. claude 를 켠 탭에서 누르세요.");
         const name = branchName(baseTitle(info.title) ?? baseTitle(target.tabName), takenNames());
         const args = { argv: branchArgv(target.session, fg.argv, name), focus: true };
