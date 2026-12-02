@@ -16,6 +16,7 @@ herdr 데스크톱 앱(herdr-app)에 아래 기능들을 깔아 주는 묶음입
 | 9 | **앱 설정** — 어두운 화면 + 사용 통계 안 보냄 (`settings.json` 의 `appearance`·`telemetry` 두 항목만, 되돌리면 적용 전 값) | 앱 전체 |
 | 10 | **우상단 `Notes` — 보고 있는 Claude 세션의 notes 를 오른쪽 패널에서** — notes 플러그인(0.22.0+)은 herdr 안에서 TUI 옆 창을 숨기므로, Files 왼쪽 `Notes` 를 누르면 오른쪽 패널(Files·Changes 자리)에 지금 보고 있는 세션의 목표·할 일·결과물·메모가 보입니다(보기만, 2초마다 새로 읽음). 다른 탭을 누르면 그 세션 노트로 바뀝니다 | 우상단 |
 | 11 | **우상단 `Branch` — 보고 있는 Claude 세션을 새 탭에 갈래로** — claude 안 `/branch` 는 지금 창이 새 갈래로 넘어가서, 원래 세션을 계속 쓰려면 다른 터미널을 열어 `--resume` 해야 했습니다. Files 왼쪽 `Branch` 를 누르면 지금 탭은 원래 세션 그대로 두고, 바로 오른쪽 새 탭에서 `claude --resume <id> --fork-session`(지금까지 대화를 복사한 새 세션)을 엽니다. 갈래 이름은 `<원래 이름>_br`(이미 있으면 `_br2` …)로 붙어 탭과 `/resume` 목록에서 구분됩니다. 지금 claude 를 켤 때 쓴 권한·모델 옵션(`--dangerously-skip-permissions`·`--permission-mode`·`--model` 등)을 그대로 붙입니다. Claude 가 일하는 중에도 됩니다. `+` 메뉴로 연 Claude 탭이든, 셸 탭에서 `claude` 를 쳐서 켠 탭이든 됩니다(0.17.1). 이 PC 탭만 | 우상단 |
+| 12 | **우상단 `Tower` — 한곳에서 지시하고 칸반 현황판으로 보기** — 세션마다 탭을 돌아다니며 일을 시키지 않아도 됩니다. `Tower` 를 누르면 큰 팝업이 뜨고, 왼쪽 칸반(대기·작업 중·확인 필요·끝남)에 모든 기기의 Claude 세션이 카드로 보입니다. 오른쪽에 할 일을 적으면 숨긴 지휘 세션(claude)이 맞는 세션을 골라 보내고, 그 세션이 끝나면 채팅에 결과를 보고합니다. 대상은 카드의 `@ 대상` 으로 직접 정할 수도 있습니다. 지휘 세션은 지시·보고만 하고 파일을 고치지 않으며, 권한 질문은 대신 승인하지 않습니다 | 우상단 + 팝업 |
 
 4·5·7번(좌하단 Agents·상단 탭·좌상단 Spaces)에서 **'끝남' 세션은 눌러 봐도 끝남(채운 점)으로 남고, 다른 세션을 누를 때 '쉬는 중'(빈 동그라미)으로 바뀝니다**(앱 기본은 누르는 순간 바뀜 — 표시만 늦춤).
 
@@ -36,7 +37,7 @@ herdr 데스크톱 앱(herdr-app)에 아래 기능들을 깔아 주는 묶음입
 
 여러 번 실행해도 결과는 같습니다(최신이면 `변경 없음`, 파일 시각도 그대로).
 
-- 기능 이름: `title-sync`(1·2) · `image-paste`(3) · `my-agents`(4) · `my-tabs`(5) · `newtab-key`(6) · `my-spaces`(7) · `resume-all`(8 — 버튼은 5번 `my-tabs` 안에 있어 둘 다 필요) · `claude-notes`(10 — 버튼은 5번 안) · `claude-branch`(11 — 버튼은 5번 안)
+- 기능 이름: `title-sync`(1·2) · `image-paste`(3) · `my-agents`(4) · `my-tabs`(5) · `newtab-key`(6) · `my-spaces`(7) · `resume-all`(8 — 버튼은 5번 `my-tabs` 안에 있어 둘 다 필요) · `claude-notes`(10 — 버튼은 5번 안) · `claude-branch`(11 — 버튼은 5번 안) · `tower`(12 — 버튼은 5번 안)
 - **손으로 고친 흔적**: 설치본 mod 파일을 직접 고쳐 둔 경우입니다(설치 기록 `%USERPROFILE%\.config\herdr-app\.herdr-custom\installed.json` 과 비교). 그대로 두고 멈추며, 덮으려면 `--apply <이름> --force` — 덮기 전에 `.herdr-custom\backup\<시각>\` 로 백업합니다.
 - 기능 하나만: `python scripts\install_<…>.py --status` / `--dry-run` / (옵션 없음 = 적용) / `--remove` 이 PC 의 앱 설정 폴더는 `%USERPROFILE%\.config\herdr-app\` 입니다.
 
@@ -102,6 +103,7 @@ herdr-custom/
 │   ├── install_resume_all.py       8 (버튼은 5번 my-tabs 가 넣음)
 │   ├── install_claude_notes.py     10 (버튼은 5번 my-tabs 가 넣음)
 │   ├── install_claude_branch.py    11 (버튼은 5번 my-tabs 가 넣음)
+│   ├── install_tower.py            12 (버튼은 5번 my-tabs 가 넣음, 상주 mod 칸 + ~/.claude/tower-data)
 │   ├── done_hold.py                4·5·8 공용: '끝남'을 다른 세션 누를 때까지 끝남으로 보이기
 │   ├── mark_done.py                4: Agents 줄 우클릭 「끝남으로 표시」(herdr.seen=turn-1)
 │   ├── install_spaces_tree.py      8
@@ -113,6 +115,8 @@ herdr-custom/
     ├── title-sync/                 mod 원본 (main.js, mod.json)
     ├── image-paste/                mod 원본 + clipimg.cs (설치 때 빌드)
     ├── claude-branch/              11 팝업 mod (main.js, mod.json, branch.svg) — 새 탭에 --fork-session
+    ├── tower/                      12 팝업 mod (main.js, mod.json, tower.svg) + 지휘 세션 도구 tower_cli.py·CLAUDE.md·settings.json·personal.md 틀
+    ├── tower-watch/                12 상주 mod (화면 없음) — 상태가 바뀌면 tower_cli.py tick
     ├── claude-notes/               오른쪽 패널 mod (main.js, mod.json, notes.svg) — notes 읽기만
     └── resume-all/                 9 팝업 mod (main.js, read_sessions.ps1 — 대화 기록 읽기만, mod.json, resume.svg)
 ```

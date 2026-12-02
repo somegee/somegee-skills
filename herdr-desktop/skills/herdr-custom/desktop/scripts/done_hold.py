@@ -5,7 +5,8 @@ mod 안의 agents()·spaces() 부름을 shownAgents()·shownSpaces() 로 바꿔,
 이었으면 그 세션(과 그 탭·공간)의 idle 을 done 으로 돌려준다. 다른 세션(또는 셸 창)을 누르면 놓는다.
 다시 일하기 시작해도(working·blocked) 놓는다. 앱·엔진의 실제 상태는 건드리지 않는다.
 
-mod 마다 따로 계산하지만 규칙이 같아 같은 답이 나온다(서로 기다리지 않게 shared 를 안 씀).
+mod 마다 따로 계산하지만 규칙이 같아 같은 답이 나온다(서로 기다리지 않게 읽지는 않음).
+붙잡은 세션 주소는 shared("doneHold.held") 로 내놓기만 한다 — Tower 현황판이 Agents 와 같은 상태를 보이려고 읽는다.
 """
 from __future__ import annotations
 
@@ -32,6 +33,8 @@ function holdDone(list) {
   const held = list.find((a) => a.address === DONE_HOLD.held) ?? null;
   if (!held || (held.status !== "idle" && held.status !== "done")) DONE_HOLD.held = null;
   DONE_HOLD.last = new Map(list.map((a) => [a.address, a.status]));
+  // 붙잡은 세션을 공유 값으로도 남긴다 — 다른 mod(Tower 현황판)가 같은 세션을 끝남으로 보이게. 바뀔 때만 쓴다.
+  if ((shared("doneHold.held") ?? null) !== DONE_HOLD.held) setShared("doneHold.held", DONE_HOLD.held);
   return DONE_HOLD.held ? held : null;
 }
 function shownAgents() {
@@ -57,6 +60,6 @@ def apply(src: str, label: str) -> str:
     """원본 mod 코드의 agents()·spaces() 를 감싼 판으로 바꾸고 도우미를 import 줄 뒤에 넣는다."""
     if MARK in src:
         sys.exit("%s mod 에 done-hold 가 이미 들어 있음 — 원본에서 다시 고쳐야 함" % label)
-    src = ensure_imports(CALLS.sub(lambda m: SHOWN[m.group(1)], src), ("agents", "spaces"))
+    src = ensure_imports(CALLS.sub(lambda m: SHOWN[m.group(1)], src), ("agents", "spaces", "shared", "setShared"))
     m = HERDR_IMPORT.search(src)
     return src[:m.end()] + "\n" + HOLD_JS + src[m.end():]

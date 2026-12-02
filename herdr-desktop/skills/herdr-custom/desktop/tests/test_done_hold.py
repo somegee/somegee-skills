@@ -30,7 +30,7 @@ def test_apply_wraps_calls_and_adds_imports():
     assert "const a = shownAgents().filter" in out
     assert "const s = shownSpaces().find" in out
     assert "knownAgents()" in out and "this.agents()" in out  # 다른 이름·메서드는 그대로
-    assert 'import { spaces, run, knownAgents, agents } from "herdr";' in out
+    assert 'import { spaces, run, knownAgents, agents, shared, setShared } from "herdr";' in out
     # 도우미는 import 뒤, 도우미 안의 agents()·spaces() 는 원래 함수 그대로
     assert out.index(done_hold.MARK) > out.index('from "herdr";')
     assert "const raw = agents();" in out and "const raw = spaces();" in out

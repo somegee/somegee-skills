@@ -106,3 +106,19 @@ my-agents 가 3초마다 `hc get` 으로 읽어 `shared("agent.msgs")` 로 내�
 
 Ctrl+N 을 mod(`ccd-key.new`)가 받아 `tab.new {argv: claude --dangerously-skip-permissions}` 로 열었다. mod 파일을 다시 쓰거나 앱을 오래 켜 두면 키가 안 닿는 일이 잦아 뺐다. `install_newtab_key.py` 가 단축키(`ccd-key.new`)·레이아웃 칸·`mods/ccd-key/` 를 치우고 Ctrl+N 을 앱 자체 `tab.new` 로 건다. **키를 먼저 옮기고 칸을 뺀다** — 단축키가 mod 를 가리키는 동안엔 앱이 칸을 스스로 다시 넣는다.
 - mod 안 표시 `[herdr-use …]`(close-confirm·resume-all·done-hold)는 0.11.0 이름 변경 뒤에도 그대로 둔다 — 이미 깔린 PC가 이 글자로 "고쳐 둔 자리"를 찾으므로 바꾸면 전부 낡음으로 보이고 다시 써진다.
+
+## 지휘 팝업 (tower, 0.18.0)
+
+- 구성: 팝업 mod `assets/tower/`(place none, dialog 0.92×0.88) + 상주 mod `assets/tower-watch/`(레이아웃 맨 아래 높이 0 칸, title-sync 와 같은 자리) + my-tabs 의 `Tower` 버튼(`TOWER_PATCHES`, `mods/tower/main.js` 가 있을 때만, Files 왼쪽 맨 앞). 버튼의 빨간 숫자는 `terminals()` 의 blocked 수(`agents()` 는 done_hold 가 이름을 바꾸므로 안 씀).
+- **판단은 전부 `tower_cli.py`(파이썬, 표준 라이브러리만)** — mod 는 그리기·버튼만. 설치 때 `~/.claude/tower-data/`(`TOWER_DATA`)로 복사되고, 지휘 세션의 작업 폴더도 여기다. 시험은 `tests/test_tower.py`(가짜 hc).
+- 지휘 세션: `hc run --bg --no-parent --label tower.role=commander -- claude --session-id <uuid> --model opus --settings settings.json --permission-mode default -n Tower`(PC 기본 모드가 auto 여도 허용 목록 밖은 묻게). 탭 라벨(`herdr.space`)이 없어 탭에 안 보인다(`terminal.peek` 로만 봄). peek 창의 「탭으로 남기기」를 누르면 진짜 탭이 되어 Spaces 에 보이고 agents() 에도 들어온다 → my-agents 는 `tower.role=commander` 를 늘 뺀다. 다시 숨기려면 `herdr-app do terminal.park '{"terminal":"<주소>"}'`(탭만 떼고 계속 돈다). 사라지면 다음 `say` 때 `--resume <uuid>`. 규칙은 `--append-system-prompt` 가 아니라 **작업 폴더의 CLAUDE.md**(`--resume` 이 append 를 무시하는 함정 회피) + `@personal.md`(개인 규칙, 설치가 안 덮음). 권한은 `settings.json`: `Bash(python tower_cli.py:*)`·Read·Glob·Grep 허용, Edit·Write 거부.
+- 맡긴 일 끝남 판정: `send` 때 그 세션의 `turn` 을 `assigned.json` 에 적고, `tick` 에서 **turn 이 늘었고 working 이 아니면** 끝남(짧은 일이라 working 을 못 봐도 놓치지 않음). 끝나면 지휘 세션에 `[tower-watch] 끝남: 이름(주소)...` 을 `hc send` → 지휘 세션이 `read` 로 읽고 보고. blocked 는 한 번만 알림.
+- 대기열: 일하는 중이거나 `hc send` 가 실패하면 `queue/<id>.json`(파일 하나씩이라 tick·send 가 겹쳐도 안 깨짐). `assigned.json` 은 잠금 파일(`.lock`, 15초 넘으면 버림)로 지킨다.
+- tower-watch 는 Claude 세션 지문(주소:상태:턴)이 바뀔 때만 `tick` 을 부른다. 남은 일이 있으면 20초마다 한 번 더, 실패(미설치·python 없음)면 60초 쉰다.
+- 모델·컨텍스트: 상태줄 명령이 `~/.claude/tower-data/ctx/<세션>.json` 에 `{model, used, size}` 를 남기면 그 값(/context 와 같음)을 쓰고, 없으면 대화 기록 마지막 응답의 usage(전체 크기 모름, 색 없음). 상태줄이 0 을 남긴 막 이어 연 세션은 쓴 양만 기록에서. 상태줄은 각자 것이라 플러그인이 고치지 않는다 — 남기는 코드는 사람이 자기 상태줄에 넣는다. 서버 세션은 비움. 지휘 세션 것은 board 의 `towerCtx`(state.json 의 세션)로 채팅 머리 상태 글 옆에 「· 모델 · 쓴양/크기」 글로(칸이 좁아 태그 대신).
+- 끄기: 채팅 머리 「끄기」 = `tower_cli.py stop` — 지휘 터미널만 `hc kill`, state.json 의 세션 id 는 남겨 다음 say 때 `--resume` 으로 같은 대화를 잇는다(「새 대화」는 세션 id 까지 지움). 꺼진 동안 tick 이 만든 알림(끝남·확인 필요)은 `held-notes.json` 에 모았다가(최대 20) 켜진 뒤 첫 tick 에 한꺼번에 전한다. 맡긴 일·대기열은 꺼도 그대로 돈다.
+- 보내는 중: 지휘 세션이 일하는 동안 대화 기록에서 결과가 아직 없는 `tower_cli.py send` 호출(마지막 사람 말 뒤)을 「보내는 중」으로 본다 — 카드에 파란 테두리·안내, 채팅 아래 「○○에 보내는 중…」. `hc send` 는 사람이 입력창에 쓰던 글을 다 보낼 때까지 기다리므로 이 구간이 길어질 수 있다.
+- 팝업: 상태는 `terminals()` 로 바로, 하는 일·마지막 답·notes 진행도·뺌·맡김·모델·컨텍스트는 `tower_cli.py board`(4초), 대화는 `tower_cli.py chat`(1.5초, 기록 파일 mtime·크기가 같으면 캐시). 대화 기록의 `tower_cli.py send` 도구 호출은 「보낸 줄」로, `[tower-watch]` 로 시작하는 사람 말은 알림 줄로 그린다.
+- **모양은 somegee 채팅모드(SODA)를 따른다**(처음엔 참고하지 않고 새로 지어 거절됨). 색은 somegee 채팅모드 색을 sRGB 로 옮긴 `SODA`(앱 테마 바탕이 밝으면 light), 내 말 = 파란 말풍선(오른쪽 아래만 작은 모서리), 답 = 말풍선 없이 `TextView.markdown`(제목·목록·코드 칩), 보낸 지시 = ToolsLine 처럼 한 줄로 접힘(`groupRows`), 알림 = blue-soft 상자, 답 기다림 = warning 테두리 카드, 입력창 = 둥근 패널 + 파란 정사각 보내기. 카드는 테두리 없는 panel + shadow_sm, 상태 점 색은 HerdrStatusDot 과 같다. 팝업은 `frame: "none"` 으로 자체 배경을 그린다.
+- 카드 끌어 놓기는 안 만든다(gpui 에 요소 끌기·놓기가 없음 — 파일 끌기·탭 끌기만) → 카드 위 `@ 대상` 버튼. 카드가 레인을 옮겨 가는 움직임도 없다(gpui 움직임은 opacity·width·height·left·top 뿐).
+- `*.bat` 의 되돌리기는 `setup.py --remove` 를 따르므로 따로 고칠 것 없음. 제거해도 `~/.claude/tower-data` 는 남긴다(대화·개인 규칙).

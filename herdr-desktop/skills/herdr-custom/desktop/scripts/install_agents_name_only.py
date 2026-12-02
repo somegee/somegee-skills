@@ -86,6 +86,11 @@ PATCHES = [
     (".child(div().min_w(0).max_w(full && more ? 120 : 200).truncate().text_color(idle ? t.muted : t.foreground).child(name))",
      ".child(v_flex().flex_1().min_w(0).child(div().min_w(0).truncate().text_color(idle ? t.muted : t.foreground).child(name))"
      ".when(Boolean(doing), (el) => el.child(div().min_w(0).truncate().text_size(11).text_color(t.dim).child(doing))))"),
+    # Tower 지휘 세션은 숨긴 터미널이라 목록에 없다가, 「터미널」로 한 번 보면 창이 생겨 agents() 에 들어온다 → 늘 뺀다
+    ("    list = list.filter((a) => a.pinned || !nested.has(a.address));" + NL,
+     "    list = list.filter((a) => a.pinned || !nested.has(a.address));" + NL
+     + '    const commanders = new Set(all.filter((x) => x.labels?.["tower.role"] === "commander").map((x) => x.address));' + NL
+     + "    list = list.filter((a) => !commanders.has(a.address));" + NL),
 ]
 
 

@@ -2,6 +2,7 @@
 import fs from "node:fs";
 let A = [], SP = [];
 const agents = () => A, spaces = () => SP;
+const SHARED = new Map(), shared = (k) => SHARED.get(k), setShared = (k, v) => { SHARED.set(k, v); return null; };
 eval(fs.readFileSync(process.argv[2], "utf8").replace(/^const /gm, "var ").replace(/^function (\w+)/gm, "globalThis.$1 = function"));
 const ag = (address, status, focused, tab = "tb1", space = "s1") => ({ address, status, focused, tab, space });
 const st = () => shownAgents().map((a) => `${a.address}:${a.status}`).join(" ");
@@ -11,6 +12,7 @@ A = [ag("t1", "done", false), ag("t2", "idle", true, "tb2")]; SP = [{ id: "s1", 
 check("처음: t1 끝남", st(), "t1:done t2:idle");
 A = [ag("t1", "idle", true), ag("t2", "idle", false, "tb2")]; SP = [{ id: "s1", status: "idle", tabs: [{ id: "tb1", status: "idle" }, { id: "tb2", status: "idle" }] }];
 check("t1 누름(앱은 idle) → 끝남 유지", st(), "t1:done t2:idle");
+check("붙잡은 세션을 공유 값으로", String(SHARED.get("doneHold.held")), "t1");
 check("탭·공간도 끝남", JSON.stringify(shownSpaces()[0].tabs.map((t) => t.status)) + shownSpaces()[0].status, '["done","idle"]done');
 check("여러 번 불러도 유지", st(), "t1:done t2:idle");
 A = [ag("t1", "idle", false), ag("t2", "idle", true, "tb2")];

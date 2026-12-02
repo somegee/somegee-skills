@@ -1,3 +1,6 @@
 __pycache__/
 .pytest_cache/
 *.exe
+# gpui-shell 이 mod 폴더에 만드는 편집기용 파일
+gpui-kit.d.ts
+jsconfig.json
