@@ -107,7 +107,11 @@ def test_install_twice_then_remove(home, fake_app):
     assert code == 0 and "바뀜 → 최신" in out, out
     mod = home / "mods" / "nav-history"
     assert sorted(os.listdir(mod)) == ["LICENSE", "history.js", "main.js", "mod.json"]
+    assert sorted(os.listdir(home / "mods" / "top-bar")) == ["main.js", "mod.json"]
     assert global_keys(home) == {}  # 키를 안 건다
+    import top_bar
+    layout_file = home / "layouts" / "my-main.json"
+    assert top_bar.layout_ok(json.loads(layout_file.read_text(encoding="utf-8")))
     assert not [c for c in calls(fake_app) if "nav-history" in c]  # 설치는 앱에 아무 명령도 안 보낸다(켜는 건 사람이 팔레트로)
 
     before = tree(home)
@@ -117,7 +121,9 @@ def test_install_twice_then_remove(home, fake_app):
 
     code, out = run_env(home, "--remove", fake_app=fake_app)
     assert code == 0, out
-    assert not mod.exists()
+    assert not mod.exists() and not (home / "mods" / "top-bar").exists()
+    from test_feature_status import LAYOUT
+    assert json.loads(layout_file.read_text(encoding="utf-8")) == LAYOUT  # 띠를 빼면 넣기 전 그대로
     assert any("nav-history.stop" in c for c in calls(fake_app))  # 켜 둔 창을 끄고 폴더를 지운다
 
 
@@ -162,32 +168,20 @@ def test_hand_edited_mod_stops_without_force(home, fake_app):
     assert code == fl.EXIT_CODES[fl.HAND] and "멈춤" in out, out
 
 
-# ---- 상단 탭 바 ← → 아이콘 (my-tabs 패치) ----
+# ---- 맨 위 띠(top-bar) — ← → 아이콘과 창 버튼. 탭 줄(my-tabs)의 창 버튼은 끈다 ----
 
-def test_nav_icons_sit_left_of_tabs_and_only_when_mod_exists(tmp_path, monkeypatch):
-    import install_tabs_agent_name as tabs
-    monkeypatch.setattr(tabs, "mod_js", lambda name: str(tmp_path / name / "main.js"))
-    assert not any(p in tabs.patches() for p in tabs.NAV_PATCHES)
-    (tmp_path / "nav-history").mkdir()
-    (tmp_path / "nav-history" / "main.js").write_text("//", encoding="utf-8")
-    assert all(p in tabs.patches() for p in tabs.NAV_PATCHES)
-    out = nav_patched()
-    lines = [ln.strip() for ln in out.splitlines()]
-    order = [i for i, ln in enumerate(lines) if 'button("nav-back"' in ln or 'button("nav-forward"' in ln or 'id("tab-scroll")' in ln]
-    assert len(order) == 3 and order == sorted(order)
-    assert 'navClick("back", cx)' in out and 'navClick("forward", cx)' in out
-
-
-# ---- 아이콘이 안 켜진 mod 를 켠다 (0.20.1 — 회사 PC 에서 '모르는 명령' 알림만 뜬 문제) ----
+BAR_ASSET = os.path.join(DESKTOP, "assets", "top-bar")
 
 FAKE_TABS_FOR_NAV = "\n".join([
     'import { View, div } from "gpui-kit";',
-    'import { spaces, panes, run, openOverlay, theme } from "herdr";',
+    'import { spaces, panes, run, openOverlay, theme, window } from "herdr";',
     "export default class Tabs extends View {",
     "  render() {",
+    "    const w = window();",
     "    const button = (id, label, action) => div().id(id).on_click(action).child(label);",
     "    return h_flex()",
-    '      .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full());',
+    '      .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full())',
+    '      .when(w?.buttons, el => el.child(button("minimize", "-", () => run("window.minimize"))));',
     "  }",
     "}",
     "",
@@ -196,16 +190,25 @@ FAKE_TABS_FOR_NAV = "\n".join([
 
 def nav_patched():
     import install_tabs_agent_name as tabs
-    from patchlib import apply_patches, ensure_imports
-    return ensure_imports(apply_patches(FAKE_TABS_FOR_NAV, tabs.NAV_PATCHES, "tabs"), tabs.NAV_IMPORTS)
+    from patchlib import apply_patches
+    return apply_patches(FAKE_TABS_FOR_NAV, tabs.NAV_PATCHES, "tabs")
 
 
-def test_nav_patch_imports_what_it_uses():
+def bar_js():
+    with open(os.path.join(BAR_ASSET, "main.js"), encoding="utf-8") as f:
+        return f.read()
+
+
+def test_tabs_window_buttons_off_only_when_nav_installed(tmp_path, monkeypatch):
+    import install_tabs_agent_name as tabs
+    monkeypatch.setattr(tabs, "mod_js", lambda name: str(tmp_path / name / "main.js"))
+    assert not any(p in tabs.patches() for p in tabs.NAV_PATCHES)
+    (tmp_path / "nav-history").mkdir()
+    (tmp_path / "nav-history" / "main.js").write_text("//", encoding="utf-8")
+    assert all(p in tabs.patches() for p in tabs.NAV_PATCHES)
     out = nav_patched()
-    line = re.search(r'import \{([^}]*)\} from "herdr"', out).group(1)
-    names = [n.strip() for n in line.split(",")]
-    assert len(names) == len(set(names))  # 원본이 이미 들여온 이름(run·openOverlay)을 두 번 넣지 않는다
-    assert {"openOverlay", "readTextFile", "appHome", "run"} <= set(names)
+    assert ".when(false && w?.buttons" in out
+    assert 'button("nav-back"' not in out  # ← → 는 탭 줄이 아니라 맨 위 띠에
 
 
 @pytest.mark.skipif(not NODE, reason="node 없음")
@@ -214,6 +217,29 @@ def test_nav_patched_tabs_parses(tmp_path):
     p.write_text(nav_patched(), encoding="utf-8")
     r = subprocess.run([NODE, "--check", str(p)], capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stderr
+
+
+@pytest.mark.skipif(not NODE, reason="node 없음")
+def test_top_bar_asset_parses(tmp_path):
+    p = tmp_path / "bar.mjs"
+    p.write_text(bar_js(), encoding="utf-8")
+    r = subprocess.run([NODE, "--check", str(p)], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+
+
+def test_top_bar_draws_arrows_left_and_window_buttons_right():
+    src = bar_js()
+    order = [src.index(s) for s in ('button("nav-back"', 'button("nav-forward"', "div().flex_1()", 'button("minimize"')]
+    assert order == sorted(order)
+    assert "on_mouse_down(\"left\", stop)" in src  # 버튼을 눌러도 창이 끌리지 않게
+    with open(os.path.join(BAR_ASSET, "mod.json"), encoding="utf-8") as f:
+        assert json.load(f)["place"] == "none"
+
+
+def nav_click_js():
+    """top-bar main.js 의 ← → 처리 부분(상수 + navClick) — 시험 틀에 그대로 넣는다."""
+    src = bar_js()
+    return src[src.index("const NAV_MOD"):src.index("export default class")]
 
 
 NAV_CLICK_HARNESS = r"""
@@ -237,9 +263,8 @@ BASE = "C:/me/herdr-app/data/nav-history"  # appHome() 끝의 / 는 떼고 붙�
 
 
 def nav_clicks(files, clicks):
-    import install_tabs_agent_name as tabs
     script = (NAV_CLICK_HARNESS.replace("FILES", json.dumps(files)).replace("CLICKS", json.dumps(clicks))
-              .replace("NAV_JS", tabs.NAV_JS))
+              .replace("NAV_JS", nav_click_js()))
     r = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stderr
     return json.loads(r.stdout)
@@ -269,14 +294,14 @@ def test_icon_restarts_after_stop():
 
 def test_start_overlay_matches_upstream_start_role():
     """아이콘이 여는 창은 원본의 'start' 역할에 기대므로, 원본이 그 약속을 바꾸면 여기서 걸린다."""
-    import install_tabs_agent_name as tabs
     with open(os.path.join(ASSET, "main.js"), encoding="utf-8") as f:
         src = f.read()
     assert 'this.role = p.role ?? "start";' in src  # 역할 없이 열면 start
     assert "await fs.unlink(offPath())" in src  # start 가 off 를 지운다
     assert "if (p.overlay) closeOverlay(p.overlay);" in src  # 켜고 스스로 닫힌다
     assert "return `${home()}/data/${NAME}`;" in src and "/history.json`" in src and "/off`" in src
-    assert "const SIZE = %d;" % tabs.NAV_START_SIZE in src
+    size = re.search(r"const NAV_START_SIZE = (\d+);", bar_js()).group(1)
+    assert "const SIZE = %s;" % size in src
     with open(os.path.join(ASSET, "mod.json"), encoding="utf-8") as f:
         start = next(p for p in json.load(f)["palette"] if p["title"] == "Nav history: start")
     assert start == {**start, "command": "mod.open", "args": {"name": "nav-history"}}  # 팔레트도 역할 없이 연다
@@ -296,13 +321,22 @@ def test_status_shows_run_state(home, fake_app):
     assert code == 0 and "꺼 둠" in out, out
 
 
-def test_nav_anchor_exists_in_installed_tabs_source():
+def test_window_button_anchor_exists_in_installed_tabs_source():
     path = os.path.expanduser("~/.config/herdr-app/mods/tabs/main.js")
     if not os.path.exists(path):
         pytest.skip("앱 원본 tabs 없음")
     import install_tabs_agent_name as tabs
     with open(path, encoding="utf-8") as f:
-        assert f.read().count(tabs.NAV_ANCHOR) == 1
+        assert f.read().count(tabs.WIN_ANCHOR) == 1
+
+
+def test_top_bar_window_icons_exist_in_shipped_tabs():
+    d = os.path.expanduser("~/.config/herdr-app/mods/tabs")
+    if not os.path.isdir(d):
+        pytest.skip("앱 원본 tabs 없음")
+    for name in re.findall(r"mods/tabs/([a-z-]+)\.svg", bar_js()):
+        assert os.path.exists(os.path.join(d, name + ".svg")), name
+    assert "win-restore" in bar_js() and os.path.exists(os.path.join(d, "win-restore.svg"))
 
 
 # ---- 앱 버전 문턱 ----

@@ -9,7 +9,8 @@
   python install_tabs_agent_name.py --remove   # 기본 tabs 로 되돌림 (my-tabs 폴더는 남김)
 설치할 때마다 원본 mods/tabs/main.js 에서 다시 고쳐 덮어쓴다(patchlib).
 resume-all(install_resume_all.py 가 깖)이 있으면 우상단 Files 왼쪽에 Resume 버튼을 넣는다 — 없는데 가리키면 버튼이 아무것도 안 하므로 있을 때만.
-claude-notes·claude-branch 도 같은 식으로 Notes·Branch 버튼(그 mod 가 있을 때만). nav-history 가 있으면 맨 왼쪽에 ← → 아이콘.
+claude-notes·claude-branch 도 같은 식으로 Notes·Branch 버튼(그 mod 가 있을 때만).
+nav-history 가 있으면 ← → 와 창 버튼은 맨 위 띠(top-bar)가 그리므로 탭 줄의 창 버튼을 끈다.
 """
 import os
 import sys
@@ -132,41 +133,13 @@ BRANCH_PATCHES = [
 
 
 NAV_MOD = "nav-history"
-# 상단 탭 바 맨 왼쪽 ← → 아이콘(슬랙처럼) → nav-history 의 menu-back / menu-forward(설정 'keys' 와 상관없이 늘 되는 명령).
-# 그 명령은 mod 가 켜져 있어야 먹는다(꺼져 있으면 앱이 '모르는 명령' 알림) → 안 켜졌으면 아이콘이 먼저 켠다(0.20.1).
-# 켜기 = 그 mod 를 역할(props.role) 없이 창으로 연다 — 팔레트 'Nav history: start' 와 같은 'start' 역할이라
-# off 표시를 지우고 2px 추적 창을 띄운 뒤 스스로 닫히고 'Nav history on' 알림을 낸다. mod.open 은 안 쓴다(바깥 칸 전례).
-# 켜졌는지는 그 mod 의 기록 파일로 가른다(mod 명령 목록은 commands() 에 안 나옴): history.json 이 있고 off 가 없으면 켜짐.
-NAV_DATA = "data/" + NAV_MOD
-NAV_START_SIZE = 2  # 원본 SIZE — 1 이하면 앱이 창 비율로 읽는다
-NAV_JS = NL.join([
-    "// [herdr-custom nav-history] ← → 아이콘: nav-history 가 안 켜졌으면(설치 직후·Nav history: stop 뒤) 먼저 켠다.",
-    "const NAV_START_WAIT_MS = 5000; // 막 켠 뒤 기록 파일이 생기기 전에 또 누르면 다시 켜지 않는다",
-    "let navStartedAt = 0;",
-    "async function navFileExists(path) {",
-    "  try { return (await readTextFile(path)) !== null; } catch { return false; }",
-    "}",
-    "function navClick(dir, cx) {",
-    "  cx.spawn(async () => {",
-    r'    const base = `${appHome().replace(/[\\/]+$/, "")}/%s`;' % NAV_DATA,
-    '    if (await navFileExists(`${base}/history.json`) && !(await navFileExists(`${base}/off`))) { run(`%s.menu-${dir}`); return; }' % NAV_MOD,
-    "    if (Date.now() - navStartedAt < NAV_START_WAIT_MS) return;",
-    "    navStartedAt = Date.now();",
-    '    openOverlay({ mod: "%s", kind: "window", frame: "none", width: %d, height: %d, at: { x: 0, y: 0 } });' % (NAV_MOD, NAV_START_SIZE, NAV_START_SIZE),
-    "  });",
-    "}",
-    "",
-])
-NAV_ANCHOR = '      .child(h_flex().id("tab-scroll").flex_1().min_w(0)'
+# nav-history 를 깔면 ← → 와 창 버튼은 레이아웃 맨 위 띠(mods/top-bar, install_nav_history.py 가 넣음)가 그린다.
+# 띠가 시스템 제목 표시줄을 끄므로(titlebar none) 탭 줄도 창 버튼을 그리려 한다 → 두 벌이 안 되게 탭 줄 것은 끈다.
+WIN_ANCHOR = '      .when(w?.buttons, el => el.child(button("minimize"'
 NAV_PATCHES = [
-    ("export default class Tabs extends View {", NAV_JS + "export default class Tabs extends View {"),
-    (NAV_ANCHOR, NL.join([
-        '      // [herdr-custom nav-history] 슬랙처럼 ← → : 방금 보던 세션으로 뒤로·앞으로',
-        '      .child(button("nav-back", "←", (_e, cx) => navClick("back", cx)))',
-        '      .child(button("nav-forward", "→", (_e, cx) => navClick("forward", cx)))',
-        NAV_ANCHOR])),
+    (WIN_ANCHOR, "      // [herdr-custom nav-history] 창 버튼은 맨 위 띠(mods/top-bar)가 그린다" + NL
+     + '      .when(false && w?.buttons, el => el.child(button("minimize"'),
 ]
-NAV_IMPORTS = ("openOverlay", "readTextFile", "appHome", "run")
 
 
 TOWER_MOD = "tower"
@@ -224,8 +197,6 @@ def patched(src: str) -> str:
     src = apply_patches(src, patches(), BASE)
     if has_resume() or has_tower():
         src = ensure_imports(src, ("terminals",))
-    if has_nav():
-        src = ensure_imports(src, NAV_IMPORTS)
     return done_hold.apply(src, BASE)
 
 
@@ -233,7 +204,7 @@ def wiring() -> str:
     extra = addons.summary(CLONE)
     return "Tower 버튼 %s / Resume 버튼 %s / Notes 버튼 %s / Branch 버튼 %s / ← → 아이콘 %s%s" % (
         "있음" if has_tower() else "없음(tower 미설치)", "있음" if has_resume() else "없음(resume-all 미설치)", "있음" if has_notes() else "없음(claude-notes 미설치)",
-        "있음" if has_branch() else "없음(claude-branch 미설치)", "있음" if has_nav() else "없음(nav-history 미설치)", " / " + extra if extra else "")
+        "있음" if has_branch() else "없음(claude-branch 미설치)", "맨 위 띠로" if has_nav() else "없음(nav-history 미설치)", " / " + extra if extra else "")
 
 
 register(BASE, CLONE, patched)

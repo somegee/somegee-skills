@@ -45,7 +45,7 @@ class Feature(NamedTuple):
     takes_key: bool = False  # 키를 받는 mod (다시 쓰면 첫 키가 안 닿을 수 있음)
 
 
-# nav-history 도 my-tabs 보다 먼저(← → 아이콘이 my-tabs 안).
+# nav-history 도 my-tabs 보다 먼저(맨 위 띠가 있으면 my-tabs 가 탭 줄의 창 버튼을 끈다).
 # 순서 중요: title-sync 가 기본 레이아웃을 my-main 으로 복제·전환한다.
 # tower·resume-all·claude-notes·claude-branch 가 my-tabs 보다 먼저 — 그 mod 가 있어야 my-tabs 의 Tower·Resume·Notes·Branch 버튼이 그걸 연다.
 FEATURES = [
@@ -63,8 +63,8 @@ FEATURES = [
             "Claude 탭을 누른 채 우상단 Notes → 오른쪽 패널에 그 세션 notes 탭 / 다른 공간의 Claude 탭을 눌러도 패널은 열린 채 2초 안에 그 세션 노트로 / Notes 한 번 더 → 접힘"),
     Feature("claude-branch", "install_claude_branch", "우상단 Branch: 보고 있는 Claude 세션을 새 탭에 갈래로(claude --resume --fork-session, 지금 탭은 원래 세션 그대로)",
             "Claude 탭을 누른 채 우상단 Branch → 바로 오른쪽 새 탭에 같은 대화가 '<원래 이름>_br' 이름으로 열림(새 세션 id) / 원래 탭은 그대로 이어서 쓸 수 있음 / 셸 탭에서 누르면 까닭이 뜸"),
-    Feature("nav-history", "install_nav_history", "마우스 뒤로·앞으로 옆 버튼과 상단 탭 바 왼쪽 ← → 아이콘으로 방금 보던 세션·탭·공간으로 이동 (원본 dawidope/herdr-nav-history 0.2.0, 앱 0.1.16+)",
-            "상단 왼쪽 ← 아이콘을 한 번 → 알림 'Nav history on' / 다른 세션을 몇 개 눌러 본 뒤 상단 왼쪽 ← 아이콘 또는 마우스 뒤로 버튼 → 방금 보던 세션으로, 앞으로 버튼 → 되돌아감(서버 탭도 같음)",
+    Feature("nav-history", "install_nav_history", "마우스 뒤로·앞으로 옆 버튼과 맨 위 띠 왼쪽 ← → 아이콘으로 방금 보던 세션·탭·공간으로 이동 (원본 dawidope/herdr-nav-history 0.2.0, 앱 0.1.16+). 띠가 시스템 제목 표시줄 자리를 대신하고 창 버튼도 그림",
+            "맨 위 띠 왼쪽 ← 아이콘을 한 번 → 알림 'Nav history on' / 다른 세션을 몇 개 눌러 본 뒤 맨 위 띠 ← 아이콘 또는 마우스 뒤로 버튼 → 방금 보던 세션으로, 앞으로 버튼 → 되돌아감(서버 탭도 같음) / 띠 오른쪽 최소화·최대화·닫기, 띠 빈 곳을 끌면 창이 움직임(창 버튼이 두 벌이 아님)",
             takes_key=True),
     Feature("my-tabs", "install_tabs_agent_name", "상단 탭: 이름 없는 Claude 탭 이름(앱 0.1.15 까지) + 끌 때 점선 + x 두 번 눌러 닫기 + 우상단 Resume·Notes·Branch 버튼(그 기능이 있을 때)",
             "+ 로 새 Claude 탭 → 탭 이름이 번호가 아님(Claude Code 또는 Claude 제목) / 탭을 끌면 점선 / x 한 번 → 빨갛게, 3초 안에 한 번 더 → 닫힘 / 우상단 Files 왼쪽에 Resume 버튼"),
@@ -103,7 +103,7 @@ BLURB = {
     "claude-branch": "우상단 Branch 로 보고 있는 Claude 세션을 새 탭에 갈래로 복사해 엽니다.",
     "my-tabs": "상단 탭을 다듬습니다(탭 이름·끌 때 점선·x 두 번 눌러 닫기·우상단 버튼 자리).",
     "newtab-key": "Ctrl+N 으로 새 터미널 탭을 엽니다.",
-    "nav-history": "마우스 뒤로·앞으로 옆 버튼으로 방금 보던 세션·탭으로 오갑니다.",
+    "nav-history": "마우스 뒤로·앞으로 옆 버튼과 맨 위 띠의 ← → 로 방금 보던 세션·탭으로 오갑니다.",
     "my-spaces": "좌상단 Spaces 에서 공간별 세션을 펼치고, 세션을 끌어 다른 공간으로 옮깁니다.",
     "app-settings": "앱을 어두운 화면으로 하고 사용 통계 전송을 끕니다.",
 }

@@ -1,13 +1,15 @@
-"""herdr 앱에 nav-history mod 를 설치한다 — 마우스 뒤로·앞으로 옆 버튼과 상단 탭 바 왼쪽 ← → 아이콘으로 방금 보던 세션으로 이동.
+"""herdr 앱에 nav-history mod 를 설치한다 — 마우스 뒤로·앞으로 옆 버튼과 맨 위 띠 왼쪽 ← → 아이콘으로 방금 보던 세션으로 이동.
 
 원본: dawidope/herdr-nav-history 0.2.0 (MIT) — assets/nav-history/ 는 UPSTREAM.json 에 적은 commit 의 원본 그대로다(고치지 않음).
 mod 는 레이아웃 칸이 없고(place: none) 켜면 왼쪽 위에 2px 짜리 창으로 스스로 떠서 마우스 옆 버튼을 듣는다.
 **키는 걸지 않는다**(사용자 결정 2026-12-09: Alt+Shift+←/→ 가 안 먹고 mod 가 안 켜졌을 때 '모르는 명령' 알림만 떴다). 예전 판(0.19.x)이 건 키는 설치·제거 때 걷어낸다.
-← → 아이콘은 my-tabs 안에 있다(install_tabs_agent_name.py 의 NAV_PATCHES) → 설치·제거 뒤 my-tabs 를 다시 맞춘다(refresh).
+← → 아이콘은 레이아웃 맨 위 띠(우리 mod top-bar, assets/top-bar)에 있다(0.21.0~ — 그 전엔 상단 탭 줄 안).
+띠가 시스템 제목 표시줄을 끄고(titlebar none) 창 버튼도 그린다 → 탭 줄(my-tabs)의 창 버튼은 끈다(NAV_PATCHES).
+레이아웃 손보기는 top_bar.py. 설치·제거 뒤 my-tabs 를 다시 맞춘다(refresh).
 
   python install_nav_history.py            # 낡음·없음이면 설치, 최신이면 '변경 없음'
   python install_nav_history.py --status   # 상태 한 줄(--json) / --dry-run 미리보기
-  python install_nav_history.py --remove   # 켜 둔 창을 끄고 mod 폴더·아이콘을 지운다 (기록 data/nav-history 는 남김)
+  python install_nav_history.py --remove   # 켜 둔 창을 끄고 mod 폴더·맨 위 띠를 지운다 (기록 data/nav-history 는 남김)
 앱 0.1.16 이상이 필요하다(mod 가 `checking` 을 쓴다).
 설치만으로는 안 켜진다. 상단 ← → 아이콘을 처음 누르면 아이콘이 켜 준다(팔레트 'Nav history: start' 와 같은 길, 0.20.1~) —
 그 뒤로는 앱을 켤 때마다 저절로 켜진다. 'Nav history: stop' 으로 끈 뒤에도 아이콘을 누르면 다시 켜진다.
@@ -24,7 +26,11 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from install_title_sync import APP_HOME, app_exe, asset_wants, copy_assets  # noqa: E402
+from install_title_sync import (  # noqa: E402
+    APP_HOME, LAYOUTS, SHIPPED, app_exe, asset_wants, copy_assets, ensure_own_layout, layout_path, load, own_layout_check,
+    save, target_layout,
+)
+import top_bar  # noqa: E402
 import install_tabs_agent_name  # noqa: E402
 from featurelib import KEYS, Check, Plan, read_bytes, run_cli, write_json_if_changed  # noqa: E402
 
@@ -34,6 +40,9 @@ FEATURE = MOD = "nav-history"
 FILES = ("main.js", "history.js", "mod.json", "LICENSE")
 SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", MOD)
 MOD_DIR = os.path.join(APP_HOME, "mods", MOD)
+BAR_FILES = ("main.js", "mod.json")
+BAR_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", top_bar.MOD)
+BAR_DIR = os.path.join(APP_HOME, "mods", top_bar.MOD)
 BACKUP = KEYS + ".bak-navhistory"
 MIN_APP = (0, 1, 16)  # mod 가 `checking` 을 이름으로 import 한다 — 없는 앱에선 mod 가 아예 안 뜬다
 APP_CALL_TIMEOUT_SECONDS = 10
@@ -127,11 +136,19 @@ def run_state() -> str:
     return "켜짐"
 
 
+def bar_check(target: str) -> Check:
+    if not os.path.exists(layout_path(target)):
+        return Check("레이아웃 %s 없음" % target, False, "레이아웃 %s 만들고 맨 위 띠 넣기" % target)
+    return Check("레이아웃 %s 에 맨 위 띠 없음(또는 중복·시스템 제목 표시줄 켜짐)" % target, top_bar.layout_ok(load(target)),
+                 "레이아웃 %s: 맨 위에 ← → 띠(%dpx) + 시스템 제목 표시줄 끔" % (target, top_bar.BAR_PX))
+
+
 def plan() -> Plan:
     version = app_version()
     if version is not None and version < MIN_APP:
         return Plan(FEATURE, error="앱 %s 이상이 필요함(지금 %s)" % (".".join(map(str, MIN_APP)), ".".join(map(str, version))))
-    return Plan(FEATURE, files=asset_wants(SRC, MOD_DIR, FILES), checks=key_checks(),
+    return Plan(FEATURE, files=asset_wants(SRC, MOD_DIR, FILES) + asset_wants(BAR_SRC, BAR_DIR, BAR_FILES),
+                checks=key_checks() + (own_layout_check(), bar_check(target_layout())),
                 present=os.path.exists(os.path.join(MOD_DIR, "main.js")), note=run_state())
 
 
@@ -149,11 +166,33 @@ def drop_our_keys() -> None:
     print("keys.json 에서 예전에 건 키를 뺌:", ", ".join(k for _g, k in left))
 
 
+def place_bar() -> None:
+    target = ensure_own_layout()
+    layout = load(target)
+    new = top_bar.placed(layout)
+    if new != layout:
+        save(target, new)
+        print("레이아웃 %s: 맨 위에 ← → 띠 넣음(시스템 제목 표시줄 끔)" % target)
+
+
+def drop_bar() -> None:
+    for fname in sorted(os.listdir(LAYOUTS)) if os.path.isdir(LAYOUTS) else []:
+        name, ext = os.path.splitext(fname)
+        if ext != ".json" or name in SHIPPED:
+            continue
+        layout = load(name)
+        new = top_bar.removed(layout)
+        if new != layout:
+            save(name, new)
+            print("레이아웃 %s: 맨 위 띠 뺌(제목 표시줄 설정 되돌림)" % name)
+
+
 def install() -> None:
-    changed = copy_assets(SRC, MOD_DIR, FILES)
+    changed = copy_assets(SRC, MOD_DIR, FILES) + copy_assets(BAR_SRC, BAR_DIR, BAR_FILES)
     print("mod 파일:", ", ".join(changed) + " 바꿈" if changed else "그대로")
     drop_our_keys()
-    install_tabs_agent_name.refresh()  # my-tabs 가 있으면 ← → 아이콘을 넣는다(없으면 my-tabs 설치 때 들어감)
+    place_bar()
+    install_tabs_agent_name.refresh()  # my-tabs 가 있으면 탭 줄 창 버튼을 끈다(없으면 my-tabs 설치 때)
     state = run_state()
     if state != "켜짐":
         print("nav-history:", state, "(또는 명령 팔레트 → 'Nav history: start'). 켜진 뒤부터 마우스 옆 버튼도 먹습니다.")
@@ -170,12 +209,15 @@ def stop_tracker() -> None:
 def remove() -> None:
     if os.path.exists(MOD_DIR):
         stop_tracker()
-        shutil.rmtree(MOD_DIR, ignore_errors=True)
-        print("지움:" if not os.path.exists(MOD_DIR) else "!! 못 지움(앱이 잡고 있는 듯, 손으로 지우세요):", MOD_DIR)
-    else:
-        print("없음 —", MOD_DIR)
+    drop_bar()  # 칸을 먼저 빼야 앱이 없는 mod 칸을 붙들지 않는다
+    for d in (MOD_DIR, BAR_DIR):
+        if os.path.exists(d):
+            shutil.rmtree(d, ignore_errors=True)
+            print("지움:" if not os.path.exists(d) else "!! 못 지움(앱이 잡고 있는 듯, 손으로 지우세요):", d)
+        else:
+            print("없음 —", d)
     drop_our_keys()
-    install_tabs_agent_name.refresh()  # 없는 mod 를 부르는 아이콘이 남지 않게
+    install_tabs_agent_name.refresh()  # 탭 줄 창 버튼을 다시 켠다
     print("보던 기록(data/nav-history)은 남겨 둠")
 
 
