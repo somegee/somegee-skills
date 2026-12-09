@@ -22,8 +22,8 @@ import featurelib as fl  # noqa: E402
 from test_feature_status import home, run, tree  # noqa: E402,F401  같은 가짜 앱 폴더
 
 NODE = shutil.which("node")
-WIN_KEYS = {"alt-shift-left": "nav-history.back", "alt-shift-right": "nav-history.forward", "ctrl-shift-h": "nav-history.list"}
-MAC_KEYS = {"alt-shift-left": "nav-history.back", "alt-shift-right": "nav-history.forward", "cmd-shift-h": "nav-history.list"}
+OLD_KEYS = {"alt-shift-left": "nav-history.back", "alt-shift-right": "nav-history.forward", "ctrl-shift-h": "nav-history.list"}
+OLD_MAC_KEYS = {"alt-shift-left": "nav-history.back", "alt-shift-right": "nav-history.forward", "cmd-shift-h": "nav-history.list"}
 
 
 FAKE_APP_BAT = "@echo off\r\necho %*>> \"%~dp0calls.log\"\r\nif \"%1\"==\"--version\" echo herdr-app %FAKE_APP_VERSION% 1>&2\r\nexit /b 0\r\n"
@@ -99,67 +99,48 @@ def test_upstream_history_tests_pass():
     assert r.returncode == 0, r.stdout + r.stderr
 
 
-# ---- 키: 윈도우·맥 ----
+# ---- 키는 걸지 않는다(예전 판이 건 것만 걷어냄) ----
 
-def test_wanted_keys_per_platform(monkeypatch):
-    import install_nav_history as nav
-    monkeypatch.delenv("HERDR_CUSTOM_PLATFORM", raising=False)
-    monkeypatch.setattr(sys, "platform", "win32")
-    assert {k: a for _g, k, a in nav.wanted_keys()} == WIN_KEYS
-    monkeypatch.setattr(sys, "platform", "darwin")
-    assert {k: a for _g, k, a in nav.wanted_keys()} == MAC_KEYS
-    monkeypatch.setenv("HERDR_CUSTOM_PLATFORM", "win32")
-    assert {k: a for _g, k, a in nav.wanted_keys()} == WIN_KEYS
-    assert {k: a for _g, k, a in nav.wanted_keys(every_platform=True)} == {**WIN_KEYS, **MAC_KEYS}
-
-
-@pytest.mark.parametrize("platform, expected", [("win32", WIN_KEYS), ("darwin", MAC_KEYS)])
-def test_install_twice_then_remove(home, fake_app, platform, expected):
-    env = {"HERDR_CUSTOM_PLATFORM": platform}
-    assert run_env(home, "--status", fake_app=fake_app, **env)[0] == fl.EXIT_CODES[fl.MISSING]
-    code, out = run_env(home, fake_app=fake_app, **env)
+def test_install_twice_then_remove(home, fake_app):
+    assert run_env(home, "--status", fake_app=fake_app)[0] == fl.EXIT_CODES[fl.MISSING]
+    code, out = run_env(home, fake_app=fake_app)
     assert code == 0 and "바뀜 → 최신" in out, out
     mod = home / "mods" / "nav-history"
     assert sorted(os.listdir(mod)) == ["LICENSE", "history.js", "main.js", "mod.json"]
-    assert global_keys(home) == expected
+    assert global_keys(home) == {}  # 키를 안 건다
     assert not [c for c in calls(fake_app) if "nav-history" in c]  # 설치는 앱에 아무 명령도 안 보낸다(켜는 건 사람이 팔레트로)
 
     before = tree(home)
-    code, out = run_env(home, fake_app=fake_app, **env)
+    code, out = run_env(home, fake_app=fake_app)
     assert code == 0 and "변경 없음" in out, out
     assert tree(home) == before
 
-    code, out = run_env(home, "--remove", fake_app=fake_app, **env)
+    code, out = run_env(home, "--remove", fake_app=fake_app)
     assert code == 0, out
-    assert not mod.exists() and global_keys(home) == {}
+    assert not mod.exists()
     assert any("nav-history.stop" in c for c in calls(fake_app))  # 켜 둔 창을 끄고 폴더를 지운다
 
 
-def test_remove_finds_keys_of_the_other_platform(home, fake_app):
-    assert run_env(home, fake_app=fake_app, HERDR_CUSTOM_PLATFORM="darwin")[0] == 0
-    assert "cmd-shift-h" in global_keys(home)
-    assert run_env(home, "--remove", fake_app=fake_app, HERDR_CUSTOM_PLATFORM="win32")[0] == 0
-    assert global_keys(home) == {}
-
-
-def test_other_keys_are_kept(home, fake_app):
-    keys = {"global": {"alt-shift-left": "pane.swap:left", "ctrl-n": "tab.new"}, "terminal": {}}
+@pytest.mark.parametrize("old", [OLD_KEYS, OLD_MAC_KEYS])
+def test_keys_from_old_version_are_removed_but_others_kept(home, fake_app, old):
+    mine = {"alt-shift-h": "pane.swap:left", "alt-shift-left": "pane.swap:left"} if old is OLD_KEYS else {"ctrl-n": "tab.new"}
+    keys = {"global": {**old, **mine}, "terminal": {}}
+    if old is OLD_KEYS:
+        keys["global"]["alt-shift-left"] = "pane.swap:left"  # 사람이 이 키를 다른 동작에 걸었으면 그대로
     (home / "keys.json").write_text(json.dumps(keys), encoding="utf-8")
-    code, out = run_env(home, fake_app=fake_app, HERDR_CUSTOM_PLATFORM="win32")
-    assert code == 0 and "바뀜 → 최신" in out and "건너뜀" in out, out
+    assert run_env(home, "--status", fake_app=fake_app)[0] != 0 or old is OLD_KEYS
+    code, out = run_env(home, fake_app=fake_app)
+    assert code == 0 and "바뀜 → 최신" in out, out
     got = global_keys(home)
-    assert got["alt-shift-left"] == "pane.swap:left" and got["ctrl-n"] == "tab.new"  # 사람이 건 키는 그대로
-    assert got["alt-shift-right"] == "nav-history.forward" and got["ctrl-shift-h"] == "nav-history.list"
-    code, _ = run_env(home, "--remove", fake_app=fake_app, HERDR_CUSTOM_PLATFORM="win32")
-    assert code == 0
-    assert global_keys(home) == {"alt-shift-left": "pane.swap:left", "ctrl-n": "tab.new"}
+    assert not any(v.startswith("nav-history.") for v in got.values())
+    assert all(got[k] == v for k, v in mine.items())
+    assert run_env(home, "--status", fake_app=fake_app)[0] == 0
 
 
 def test_missing_keys_json_is_not_created(home, fake_app):
-    """앱이 아직 한 번도 안 켜졌으면 keys.json 이 없다 — 우리가 새로 만들면 앱 기본 키가 사라진다."""
     (home / "keys.json").unlink()
     code, out = run_env(home, fake_app=fake_app)
-    assert code == 0 and "keys.json 없음" in out, out
+    assert code == 0, out
     assert not (home / "keys.json").exists()
     assert (home / "mods" / "nav-history" / "main.js").exists()
 
@@ -181,6 +162,33 @@ def test_hand_edited_mod_stops_without_force(home, fake_app):
     assert code == fl.EXIT_CODES[fl.HAND] and "멈춤" in out, out
 
 
+# ---- 상단 탭 바 ← → 아이콘 (my-tabs 패치) ----
+
+def test_nav_icons_sit_left_of_tabs_and_only_when_mod_exists(tmp_path, monkeypatch):
+    import install_tabs_agent_name as tabs
+    from patchlib import apply_patches
+    monkeypatch.setattr(tabs, "mod_js", lambda name: str(tmp_path / name / "main.js"))
+    assert not any(p in tabs.patches() for p in tabs.NAV_PATCHES)
+    (tmp_path / "nav-history").mkdir()
+    (tmp_path / "nav-history" / "main.js").write_text("//", encoding="utf-8")
+    assert all(p in tabs.patches() for p in tabs.NAV_PATCHES)
+    fake = "\n".join(["    return h_flex()", tabs.NAV_ANCHOR + ".h_full()", ""])
+    out = apply_patches(fake, tabs.NAV_PATCHES, "tabs")
+    lines = [ln.strip() for ln in out.splitlines()]
+    order = [i for i, ln in enumerate(lines) if 'button("nav-back"' in ln or 'button("nav-forward"' in ln or 'id("tab-scroll")' in ln]
+    assert len(order) == 3 and order == sorted(order)
+    assert 'run("nav-history.menu-back")' in out and 'run("nav-history.menu-forward")' in out
+
+
+def test_nav_anchor_exists_in_installed_tabs_source():
+    path = os.path.expanduser("~/.config/herdr-app/mods/tabs/main.js")
+    if not os.path.exists(path):
+        pytest.skip("앱 원본 tabs 없음")
+    import install_tabs_agent_name as tabs
+    with open(path, encoding="utf-8") as f:
+        assert f.read().count(tabs.NAV_ANCHOR) == 1
+
+
 # ---- 앱 버전 문턱 ----
 
 def test_old_app_is_refused_with_reason(home, fake_app):
@@ -191,7 +199,6 @@ def test_old_app_is_refused_with_reason(home, fake_app):
 
 
 def test_version_read_from_stderr_too(home, fake_app):
-    """가짜 앱은 --version 을 stderr 로 찍는다 — 그래도 문턱이 작동해야 한다."""
     assert run_env(home, "--status", fake_app=fake_app, version="0.1.20")[0] == fl.EXIT_CODES[fl.MISSING]
     assert run_env(home, "--status", fake_app=fake_app, version="0.1.16")[0] == fl.EXIT_CODES[fl.MISSING]
 
@@ -208,8 +215,14 @@ def test_every_feature_has_one_line_blurb():
     assert all(text.strip().endswith(".") for text in setup.BLURB.values())
 
 
-def test_setup_lists_nav_history_in_keys_group(home, fake_app):
+def test_setup_lists_nav_history_before_my_tabs(home, fake_app):
     code, out = run_env(home, "--choices", "--json", fake_app=fake_app, script="setup.py")
-    groups = {g["title"]: [f["name"] for f in g["features"]] for g in json.loads(out)["groups"]}
+    data = json.loads(out)
+    groups = {g["title"]: [f["name"] for f in g["features"]] for g in data["groups"]}
     assert "nav-history" in groups["키·설정"]
     assert all(len(names) <= 4 for names in groups.values())  # 질문 하나에 선택지 4개까지
+    nav = next(f for g in data["groups"] for f in g["features"] if f["name"] == "nav-history")
+    assert nav["needs"] == ["my-tabs"]
+    _c, status = run_env(home, fake_app=fake_app, script="setup.py")
+    names = [ln.split()[0] for ln in status.splitlines() if ln and not ln.startswith(" ")]
+    assert names.index("nav-history") < names.index("my-tabs")

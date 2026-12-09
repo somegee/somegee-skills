@@ -1,13 +1,14 @@
-"""herdr 앱에 nav-history mod 를 설치한다 — 마우스 뒤로·앞으로 버튼(과 키)으로 방금 보던 세션으로 이동.
+"""herdr 앱에 nav-history mod 를 설치한다 — 마우스 뒤로·앞으로 옆 버튼과 상단 탭 바 왼쪽 ← → 아이콘으로 방금 보던 세션으로 이동.
 
 원본: dawidope/herdr-nav-history 0.2.0 (MIT) — assets/nav-history/ 는 UPSTREAM.json 에 적은 commit 의 원본 그대로다(고치지 않음).
 mod 는 레이아웃 칸이 없고(place: none) 켜면 왼쪽 위에 2px 짜리 창으로 스스로 떠서 마우스 옆 버튼을 듣는다.
-키는 keys.json 의 global 에 합친다: Windows·Linux 는 keys.json, macOS 는 keys.macos.json 의 묶음(Ctrl+Shift+H 대신 Cmd+Shift+H).
+**키는 걸지 않는다**(사용자 결정 2026-12-09: Alt+Shift+←/→ 가 안 먹고 mod 가 안 켜졌을 때 '모르는 명령' 알림만 떴다). 예전 판(0.19.x)이 건 키는 설치·제거 때 걷어낸다.
+← → 아이콘은 my-tabs 안에 있다(install_tabs_agent_name.py 의 NAV_PATCHES) → 설치·제거 뒤 my-tabs 를 다시 맞춘다(refresh).
 
   python install_nav_history.py            # 낡음·없음이면 설치, 최신이면 '변경 없음'
   python install_nav_history.py --status   # 상태 한 줄(--json) / --dry-run 미리보기
-  python install_nav_history.py --remove   # 켜 둔 창을 끄고 mod 폴더·우리가 건 키를 지운다 (기록 data/nav-history 는 남김)
-이미 다른 동작에 걸린 키는 건드리지 않는다(마우스 버튼은 키와 상관없이 됨). 앱 0.1.16 이상이 필요하다(mod 가 `checking` 을 쓴다).
+  python install_nav_history.py --remove   # 켜 둔 창을 끄고 mod 폴더·아이콘을 지운다 (기록 data/nav-history 는 남김)
+앱 0.1.16 이상이 필요하다(mod 가 `checking` 을 쓴다).
 처음 한 번은 앱 명령 팔레트에서 'Nav history: start' 를 눌러야 켜진다 — 그 뒤로는 앱을 켤 때마다 저절로 켜진다.
 `herdr-app do mod.open` 으로 켜지 않는다(claude-notes 에서 레이아웃 바깥에 칸이 생긴 적이 있어 팔레트로만).
 """
@@ -22,6 +23,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from install_title_sync import APP_HOME, app_exe, asset_wants, copy_assets  # noqa: E402
+import install_tabs_agent_name  # noqa: E402
 from featurelib import KEYS, Check, Plan, read_bytes, run_cli, write_json_if_changed  # noqa: E402
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -96,20 +98,18 @@ def app_version():
     return tuple(int(n) for n in m.groups()) if m else None
 
 
-def key_checks() -> tuple:
+def leftover_keys() -> list:
+    """예전 판이 건 키 — 값이 우리 동작과 같은 것만([(묶음, 키)]). 사람이 다른 동작에 건 키는 아니다."""
     keys = load_keys()
-    if keys is None:
-        return (Check("keys.json 없음 — 앱을 한 번 켠 뒤 다시(키 없이 마우스만으로도 됨)", True),)
-    out = []
-    for group, key, action in wanted_keys():
-        now = current(keys, group, key)
-        if now == action:
-            out.append(Check("%s = %s" % (key, action), True))
-        elif now is None:
-            out.append(Check("keys.json %s 없음" % key, False, "keys.json %s.%s = %s" % (group, key, action)))
-        else:
-            out.append(Check("%s 는 다른 동작(%s)에 걸려 있어 그대로 둠" % (key, now), True))
-    return tuple(out)
+    return [(g, k) for g, k, action in wanted_keys(every_platform=True) if current(keys, g, k) == action]
+
+
+def key_checks() -> tuple:
+    left = leftover_keys()
+    if not left:
+        return (Check("키 없음", True),)
+    names = ", ".join(k for _g, k in left)
+    return (Check("예전에 건 키가 남음(%s)" % names, False, "keys.json 에서 걷어냄: " + names),)
 
 
 def plan() -> Plan:
@@ -120,41 +120,26 @@ def plan() -> Plan:
                 present=os.path.exists(os.path.join(MOD_DIR, "main.js")))
 
 
-def set_keys(add: bool) -> None:
-    """add 면 비어 있는 키에 걸고, 아니면 우리가 건 키(값이 같은 것)만 뺀다. 다른 동작에 걸린 키는 안 건드린다."""
-    keys = load_keys()
-    if keys is None:
-        print("keys.json 없음 — 키는 건너뜀(앱을 한 번 켠 뒤 다시 실행하면 걸림, 마우스 버튼은 키 없이 됨)")
+def drop_our_keys() -> None:
+    """예전 판이 건 키(값이 우리 동작과 같은 것)만 뺀다. 다른 동작에 걸린 키는 안 건드린다."""
+    left = leftover_keys()
+    if not left:
         return
-    done, skipped = [], []
-    for group, key, action in wanted_keys(every_platform=not add):
-        table = group_of(keys, group)
-        if table is None:
-            skipped.append("%s(묶음 %s 가 표가 아님)" % (key, group))
-            continue
-        now = table.get(key)
-        if add and now is None:
-            keys.setdefault(group, table)[key] = action
-            done.append(key)
-        elif add and now != action:
-            skipped.append("%s(%s)" % (key, now))
-        elif not add and now == action:
-            del table[key]
-            done.append(key)
-    if done:
-        if not os.path.exists(BACKUP):
-            shutil.copy2(KEYS, BACKUP)
-        write_json_if_changed(KEYS, keys)
-    print("keys.json %s: %s" % ("건 키" if add else "뺀 키", ", ".join(done) or "없음"))
-    if skipped:
-        print("이미 다른 동작이라 건너뜀:", ", ".join(skipped))
+    keys = load_keys()
+    for group, key in left:
+        del keys[group][key]
+    if not os.path.exists(BACKUP):
+        shutil.copy2(KEYS, BACKUP)
+    write_json_if_changed(KEYS, keys)
+    print("keys.json 에서 예전에 건 키를 뺌:", ", ".join(k for _g, k in left))
 
 
 def install() -> None:
     first = not os.path.exists(os.path.join(MOD_DIR, "main.js"))
     changed = copy_assets(SRC, MOD_DIR, FILES)
     print("mod 파일:", ", ".join(changed) + " 바꿈" if changed else "그대로")
-    set_keys(True)
+    drop_our_keys()
+    install_tabs_agent_name.refresh()  # my-tabs 가 있으면 ← → 아이콘을 넣는다(없으면 my-tabs 설치 때 들어감)
     if first:
         print("처음 한 번: 앱 명령 팔레트 → 'Nav history: start' 를 누르면 켜집니다(그 뒤로는 앱을 켤 때마다 저절로 켜짐).")
 
@@ -174,7 +159,8 @@ def remove() -> None:
         print("지움:" if not os.path.exists(MOD_DIR) else "!! 못 지움(앱이 잡고 있는 듯, 손으로 지우세요):", MOD_DIR)
     else:
         print("없음 —", MOD_DIR)
-    set_keys(False)
+    drop_our_keys()
+    install_tabs_agent_name.refresh()  # 없는 mod 를 부르는 아이콘이 남지 않게
     print("보던 기록(data/nav-history)은 남겨 둠")
 
 

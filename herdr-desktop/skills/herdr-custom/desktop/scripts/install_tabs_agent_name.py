@@ -9,7 +9,7 @@
   python install_tabs_agent_name.py --remove   # 기본 tabs 로 되돌림 (my-tabs 폴더는 남김)
 설치할 때마다 원본 mods/tabs/main.js 에서 다시 고쳐 덮어쓴다(patchlib).
 resume-all(install_resume_all.py 가 깖)이 있으면 우상단 Files 왼쪽에 Resume 버튼을 넣는다 — 없는데 가리키면 버튼이 아무것도 안 하므로 있을 때만.
-claude-notes·claude-branch 도 같은 식으로 Notes·Branch 버튼(그 mod 가 있을 때만).
+claude-notes·claude-branch 도 같은 식으로 Notes·Branch 버튼(그 mod 가 있을 때만). nav-history 가 있으면 맨 왼쪽에 ← → 아이콘.
 """
 import os
 import sys
@@ -131,6 +131,19 @@ BRANCH_PATCHES = [
 ]
 
 
+NAV_MOD = "nav-history"
+# 상단 탭 바 맨 왼쪽 ← → 아이콘(슬랙처럼) → nav-history 의 menu-back / menu-forward(설정 'keys' 와 상관없이 늘 되는 명령).
+# 그 mod 가 켜져(Nav history: start) 있어야 먹는다 — 꺼져 있으면 앱이 '모르는 명령' 알림을 띄운다.
+NAV_ANCHOR = '      .child(h_flex().id("tab-scroll").flex_1().min_w(0)'
+NAV_PATCHES = [
+    (NAV_ANCHOR, NL.join([
+        '      // [herdr-custom nav-history] 슬랙처럼 ← → : 방금 보던 세션으로 뒤로·앞으로',
+        '      .child(button("nav-back", "←", () => run("%s.menu-back")))' % NAV_MOD,
+        '      .child(button("nav-forward", "→", () => run("%s.menu-forward")))' % NAV_MOD,
+        NAV_ANCHOR])),
+]
+
+
 TOWER_MOD = "tower"
 # 우상단 Files 왼쪽 맨 앞 Tower 버튼 → tower 팝업(칸반 현황판 + 지휘 채팅). 확인 필요(권한 질문) 세션이 있으면 빨간 숫자.
 TOWER_JS = NL.join([
@@ -155,6 +168,10 @@ TOWER_PATCHES = [
 ]
 
 
+def has_nav() -> bool:
+    return os.path.exists(mod_js(NAV_MOD))
+
+
 def has_tower() -> bool:
     return os.path.exists(mod_js(TOWER_MOD))
 
@@ -174,7 +191,8 @@ def has_resume() -> bool:
 
 def patches() -> list:
     return (PATCHES + (TOWER_PATCHES if has_tower() else []) + (RESUME_PATCHES if has_resume() else [])
-            + (NOTES_PATCHES if has_notes() else []) + (BRANCH_PATCHES if has_branch() else []))
+            + (NOTES_PATCHES if has_notes() else []) + (BRANCH_PATCHES if has_branch() else [])
+            + (NAV_PATCHES if has_nav() else []))
 
 
 def patched(src: str) -> str:
@@ -186,9 +204,9 @@ def patched(src: str) -> str:
 
 def wiring() -> str:
     extra = addons.summary(CLONE)
-    return "Tower 버튼 %s / Resume 버튼 %s / Notes 버튼 %s / Branch 버튼 %s%s" % (
+    return "Tower 버튼 %s / Resume 버튼 %s / Notes 버튼 %s / Branch 버튼 %s / ← → 아이콘 %s%s" % (
         "있음" if has_tower() else "없음(tower 미설치)", "있음" if has_resume() else "없음(resume-all 미설치)", "있음" if has_notes() else "없음(claude-notes 미설치)",
-        "있음" if has_branch() else "없음(claude-branch 미설치)", " / " + extra if extra else "")
+        "있음" if has_branch() else "없음(claude-branch 미설치)", "있음" if has_nav() else "없음(nav-history 미설치)", " / " + extra if extra else "")
 
 
 register(BASE, CLONE, patched)
