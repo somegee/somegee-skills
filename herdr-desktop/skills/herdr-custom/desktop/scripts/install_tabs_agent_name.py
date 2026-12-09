@@ -133,15 +133,40 @@ BRANCH_PATCHES = [
 
 NAV_MOD = "nav-history"
 # 상단 탭 바 맨 왼쪽 ← → 아이콘(슬랙처럼) → nav-history 의 menu-back / menu-forward(설정 'keys' 와 상관없이 늘 되는 명령).
-# 그 mod 가 켜져(Nav history: start) 있어야 먹는다 — 꺼져 있으면 앱이 '모르는 명령' 알림을 띄운다.
+# 그 명령은 mod 가 켜져 있어야 먹는다(꺼져 있으면 앱이 '모르는 명령' 알림) → 안 켜졌으면 아이콘이 먼저 켠다(0.20.1).
+# 켜기 = 그 mod 를 역할(props.role) 없이 창으로 연다 — 팔레트 'Nav history: start' 와 같은 'start' 역할이라
+# off 표시를 지우고 2px 추적 창을 띄운 뒤 스스로 닫히고 'Nav history on' 알림을 낸다. mod.open 은 안 쓴다(바깥 칸 전례).
+# 켜졌는지는 그 mod 의 기록 파일로 가른다(mod 명령 목록은 commands() 에 안 나옴): history.json 이 있고 off 가 없으면 켜짐.
+NAV_DATA = "data/" + NAV_MOD
+NAV_START_SIZE = 2  # 원본 SIZE — 1 이하면 앱이 창 비율로 읽는다
+NAV_JS = NL.join([
+    "// [herdr-custom nav-history] ← → 아이콘: nav-history 가 안 켜졌으면(설치 직후·Nav history: stop 뒤) 먼저 켠다.",
+    "const NAV_START_WAIT_MS = 5000; // 막 켠 뒤 기록 파일이 생기기 전에 또 누르면 다시 켜지 않는다",
+    "let navStartedAt = 0;",
+    "async function navFileExists(path) {",
+    "  try { return (await readTextFile(path)) !== null; } catch { return false; }",
+    "}",
+    "function navClick(dir, cx) {",
+    "  cx.spawn(async () => {",
+    r'    const base = `${appHome().replace(/[\\/]+$/, "")}/%s`;' % NAV_DATA,
+    '    if (await navFileExists(`${base}/history.json`) && !(await navFileExists(`${base}/off`))) { run(`%s.menu-${dir}`); return; }' % NAV_MOD,
+    "    if (Date.now() - navStartedAt < NAV_START_WAIT_MS) return;",
+    "    navStartedAt = Date.now();",
+    '    openOverlay({ mod: "%s", kind: "window", frame: "none", width: %d, height: %d, at: { x: 0, y: 0 } });' % (NAV_MOD, NAV_START_SIZE, NAV_START_SIZE),
+    "  });",
+    "}",
+    "",
+])
 NAV_ANCHOR = '      .child(h_flex().id("tab-scroll").flex_1().min_w(0)'
 NAV_PATCHES = [
+    ("export default class Tabs extends View {", NAV_JS + "export default class Tabs extends View {"),
     (NAV_ANCHOR, NL.join([
         '      // [herdr-custom nav-history] 슬랙처럼 ← → : 방금 보던 세션으로 뒤로·앞으로',
-        '      .child(button("nav-back", "←", () => run("%s.menu-back")))' % NAV_MOD,
-        '      .child(button("nav-forward", "→", () => run("%s.menu-forward")))' % NAV_MOD,
+        '      .child(button("nav-back", "←", (_e, cx) => navClick("back", cx)))',
+        '      .child(button("nav-forward", "→", (_e, cx) => navClick("forward", cx)))',
         NAV_ANCHOR])),
 ]
+NAV_IMPORTS = ("openOverlay", "readTextFile", "appHome", "run")
 
 
 TOWER_MOD = "tower"
@@ -199,6 +224,8 @@ def patched(src: str) -> str:
     src = apply_patches(src, patches(), BASE)
     if has_resume() or has_tower():
         src = ensure_imports(src, ("terminals",))
+    if has_nav():
+        src = ensure_imports(src, NAV_IMPORTS)
     return done_hold.apply(src, BASE)
 
 

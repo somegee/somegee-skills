@@ -64,7 +64,7 @@ FEATURES = [
     Feature("claude-branch", "install_claude_branch", "우상단 Branch: 보고 있는 Claude 세션을 새 탭에 갈래로(claude --resume --fork-session, 지금 탭은 원래 세션 그대로)",
             "Claude 탭을 누른 채 우상단 Branch → 바로 오른쪽 새 탭에 같은 대화가 '<원래 이름>_br' 이름으로 열림(새 세션 id) / 원래 탭은 그대로 이어서 쓸 수 있음 / 셸 탭에서 누르면 까닭이 뜸"),
     Feature("nav-history", "install_nav_history", "마우스 뒤로·앞으로 옆 버튼과 상단 탭 바 왼쪽 ← → 아이콘으로 방금 보던 세션·탭·공간으로 이동 (원본 dawidope/herdr-nav-history 0.2.0, 앱 0.1.16+)",
-            "처음 한 번 명령 팔레트 → 'Nav history: start' / 다른 세션을 몇 개 눌러 본 뒤 상단 왼쪽 ← 아이콘 또는 마우스 뒤로 버튼 → 방금 보던 세션으로, 앞으로 버튼 → 되돌아감(서버 탭도 같음)",
+            "상단 왼쪽 ← 아이콘을 한 번 → 알림 'Nav history on' / 다른 세션을 몇 개 눌러 본 뒤 상단 왼쪽 ← 아이콘 또는 마우스 뒤로 버튼 → 방금 보던 세션으로, 앞으로 버튼 → 되돌아감(서버 탭도 같음)",
             takes_key=True),
     Feature("my-tabs", "install_tabs_agent_name", "상단 탭: 이름 없는 Claude 탭 이름(앱 0.1.15 까지) + 끌 때 점선 + x 두 번 눌러 닫기 + 우상단 Resume·Notes·Branch 버튼(그 기능이 있을 때)",
             "+ 로 새 Claude 탭 → 탭 이름이 번호가 아님(Claude Code 또는 Claude 제목) / 탭을 끌면 점선 / x 한 번 → 빨갛게, 3초 안에 한 번 더 → 닫힘 / 우상단 Files 왼쪽에 Resume 버튼"),

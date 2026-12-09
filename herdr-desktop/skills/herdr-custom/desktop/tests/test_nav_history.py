@@ -166,18 +166,134 @@ def test_hand_edited_mod_stops_without_force(home, fake_app):
 
 def test_nav_icons_sit_left_of_tabs_and_only_when_mod_exists(tmp_path, monkeypatch):
     import install_tabs_agent_name as tabs
-    from patchlib import apply_patches
     monkeypatch.setattr(tabs, "mod_js", lambda name: str(tmp_path / name / "main.js"))
     assert not any(p in tabs.patches() for p in tabs.NAV_PATCHES)
     (tmp_path / "nav-history").mkdir()
     (tmp_path / "nav-history" / "main.js").write_text("//", encoding="utf-8")
     assert all(p in tabs.patches() for p in tabs.NAV_PATCHES)
-    fake = "\n".join(["    return h_flex()", tabs.NAV_ANCHOR + ".h_full()", ""])
-    out = apply_patches(fake, tabs.NAV_PATCHES, "tabs")
+    out = nav_patched()
     lines = [ln.strip() for ln in out.splitlines()]
     order = [i for i, ln in enumerate(lines) if 'button("nav-back"' in ln or 'button("nav-forward"' in ln or 'id("tab-scroll")' in ln]
     assert len(order) == 3 and order == sorted(order)
-    assert 'run("nav-history.menu-back")' in out and 'run("nav-history.menu-forward")' in out
+    assert 'navClick("back", cx)' in out and 'navClick("forward", cx)' in out
+
+
+# ---- 아이콘이 안 켜진 mod 를 켠다 (0.20.1 — 회사 PC 에서 '모르는 명령' 알림만 뜬 문제) ----
+
+FAKE_TABS_FOR_NAV = "\n".join([
+    'import { View, div } from "gpui-kit";',
+    'import { spaces, panes, run, openOverlay, theme } from "herdr";',
+    "export default class Tabs extends View {",
+    "  render() {",
+    "    const button = (id, label, action) => div().id(id).on_click(action).child(label);",
+    "    return h_flex()",
+    '      .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full());',
+    "  }",
+    "}",
+    "",
+])
+
+
+def nav_patched():
+    import install_tabs_agent_name as tabs
+    from patchlib import apply_patches, ensure_imports
+    return ensure_imports(apply_patches(FAKE_TABS_FOR_NAV, tabs.NAV_PATCHES, "tabs"), tabs.NAV_IMPORTS)
+
+
+def test_nav_patch_imports_what_it_uses():
+    out = nav_patched()
+    line = re.search(r'import \{([^}]*)\} from "herdr"', out).group(1)
+    names = [n.strip() for n in line.split(",")]
+    assert len(names) == len(set(names))  # 원본이 이미 들여온 이름(run·openOverlay)을 두 번 넣지 않는다
+    assert {"openOverlay", "readTextFile", "appHome", "run"} <= set(names)
+
+
+@pytest.mark.skipif(not NODE, reason="node 없음")
+def test_nav_patched_tabs_parses(tmp_path):
+    p = tmp_path / "tabs.mjs"
+    p.write_text(nav_patched(), encoding="utf-8")
+    r = subprocess.run([NODE, "--check", str(p)], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+
+
+NAV_CLICK_HARNESS = r"""
+const files = new Set(FILES);
+const calls = [];
+let now = 1000000;
+Date.now = () => now;
+const appHome = () => "C:/me/herdr-app/";
+const readTextFile = async (p) => { if (p.includes("BROKEN")) throw new Error("io"); return files.has(p) ? "x" : null; };
+const run = (name) => calls.push(["run", name]);
+const openOverlay = (spec) => calls.push(["open", spec]);
+const pending = [];
+const cx = { spawn: (body) => pending.push(body(cx)) };
+NAV_JS
+(async () => {
+  for (const [dir, wait] of CLICKS) { now += wait; navClick(dir, cx); await Promise.all(pending.splice(0)); }
+  console.log(JSON.stringify(calls));
+})();
+"""
+BASE = "C:/me/herdr-app/data/nav-history"  # appHome() 끝의 / 는 떼고 붙인다
+
+
+def nav_clicks(files, clicks):
+    import install_tabs_agent_name as tabs
+    script = (NAV_CLICK_HARNESS.replace("FILES", json.dumps(files)).replace("CLICKS", json.dumps(clicks))
+              .replace("NAV_JS", tabs.NAV_JS))
+    r = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
+
+
+START = ["open", {"mod": "nav-history", "kind": "window", "frame": "none", "width": 2, "height": 2, "at": {"x": 0, "y": 0}}]
+
+
+@pytest.mark.skipif(not NODE, reason="node 없음")
+def test_icon_starts_mod_when_never_started():
+    # 기록 파일이 없으면(설치 뒤 한 번도 안 켬) 명령 대신 켠다 — 5초 안에 또 누르면 다시 켜지 않는다, 지나면 다시 켠다
+    got = nav_clicks([], [["back", 0], ["back", 1000], ["forward", 6000]])
+    assert got == [START, START]
+
+
+@pytest.mark.skipif(not NODE, reason="node 없음")
+def test_icon_sends_command_when_running():
+    got = nav_clicks([BASE + "/history.json"], [["back", 0], ["forward", 10]])
+    assert got == [["run", "nav-history.menu-back"], ["run", "nav-history.menu-forward"]]
+
+
+@pytest.mark.skipif(not NODE, reason="node 없음")
+def test_icon_restarts_after_stop():
+    # Nav history: stop 뒤(off 있음)에도 아이콘을 누르면 다시 켠다 — start 역할이 off 를 지운다
+    assert nav_clicks([BASE + "/history.json", BASE + "/off"], [["back", 0]]) == [START]
+
+
+def test_start_overlay_matches_upstream_start_role():
+    """아이콘이 여는 창은 원본의 'start' 역할에 기대므로, 원본이 그 약속을 바꾸면 여기서 걸린다."""
+    import install_tabs_agent_name as tabs
+    with open(os.path.join(ASSET, "main.js"), encoding="utf-8") as f:
+        src = f.read()
+    assert 'this.role = p.role ?? "start";' in src  # 역할 없이 열면 start
+    assert "await fs.unlink(offPath())" in src  # start 가 off 를 지운다
+    assert "if (p.overlay) closeOverlay(p.overlay);" in src  # 켜고 스스로 닫힌다
+    assert "return `${home()}/data/${NAME}`;" in src and "/history.json`" in src and "/off`" in src
+    assert "const SIZE = %d;" % tabs.NAV_START_SIZE in src
+    with open(os.path.join(ASSET, "mod.json"), encoding="utf-8") as f:
+        start = next(p for p in json.load(f)["palette"] if p["title"] == "Nav history: start")
+    assert start == {**start, "command": "mod.open", "args": {"name": "nav-history"}}  # 팔레트도 역할 없이 연다
+
+
+def test_status_shows_run_state(home, fake_app):
+    assert run_env(home, fake_app=fake_app)[0] == 0
+    code, out = run_env(home, "--status", fake_app=fake_app)
+    assert code == 0 and "아직 안 켬" in out, out
+    data = home / "data" / "nav-history"
+    data.mkdir(parents=True)
+    (data / "history.json").write_text("{}", encoding="utf-8")
+    code, out = run_env(home, "--status", fake_app=fake_app)
+    assert code == 0 and "켜짐" in out, out
+    (data / "off").write_text("stopped", encoding="utf-8")
+    code, out = run_env(home, "--status", fake_app=fake_app)
+    assert code == 0 and "꺼 둠" in out, out
 
 
 def test_nav_anchor_exists_in_installed_tabs_source():

@@ -9,8 +9,10 @@ mod 는 레이아웃 칸이 없고(place: none) 켜면 왼쪽 위에 2px 짜리 
   python install_nav_history.py --status   # 상태 한 줄(--json) / --dry-run 미리보기
   python install_nav_history.py --remove   # 켜 둔 창을 끄고 mod 폴더·아이콘을 지운다 (기록 data/nav-history 는 남김)
 앱 0.1.16 이상이 필요하다(mod 가 `checking` 을 쓴다).
-처음 한 번은 앱 명령 팔레트에서 'Nav history: start' 를 눌러야 켜진다 — 그 뒤로는 앱을 켤 때마다 저절로 켜진다.
-`herdr-app do mod.open` 으로 켜지 않는다(claude-notes 에서 레이아웃 바깥에 칸이 생긴 적이 있어 팔레트로만).
+설치만으로는 안 켜진다. 상단 ← → 아이콘을 처음 누르면 아이콘이 켜 준다(팔레트 'Nav history: start' 와 같은 길, 0.20.1~) —
+그 뒤로는 앱을 켤 때마다 저절로 켜진다. 'Nav history: stop' 으로 끈 뒤에도 아이콘을 누르면 다시 켜진다.
+`herdr-app do mod.open` 으로 켜지 않는다(claude-notes 에서 레이아웃 바깥에 칸이 생긴 적이 있음).
+상태 줄 괄호에 켜짐·아직 안 켬·꺼 둠을 보인다(data/nav-history 의 history.json·off 로 가름).
 """
 import functools
 import io
@@ -36,6 +38,9 @@ BACKUP = KEYS + ".bak-navhistory"
 MIN_APP = (0, 1, 16)  # mod 가 `checking` 을 이름으로 import 한다 — 없는 앱에선 mod 가 아예 안 뜬다
 APP_CALL_TIMEOUT_SECONDS = 10
 VERSION_RE = re.compile(r"(\d+)\.(\d+)\.(\d+)")
+DATA_DIR = os.path.join(APP_HOME, "data", MOD)  # 원본이 기록(history.json)·끔 표시(off)를 두는 곳
+NOT_STARTED = "아직 안 켬 — 상단 ← 아이콘을 한 번 누르면 켜짐"
+STOPPED = "꺼 둠(Nav history: stop) — 상단 ← 아이콘을 누르면 다시 켜짐"
 
 
 def is_mac() -> bool:
@@ -112,12 +117,22 @@ def key_checks() -> tuple:
     return (Check("예전에 건 키가 남음(%s)" % names, False, "keys.json 에서 걷어냄: " + names),)
 
 
+def run_state() -> str:
+    """켜짐·아직 안 켬·꺼 둠 — 원본은 켜면 기록 파일을 쓰고, stop 하면 off 를 남긴다(start 가 지움).
+    기록 파일로만 가르므로 앱이 지금 켜져 있는지는 모른다(앱을 다시 켜면 추적 창도 저절로 다시 뜬다)."""
+    if os.path.exists(os.path.join(DATA_DIR, "off")):
+        return STOPPED
+    if not os.path.exists(os.path.join(DATA_DIR, "history.json")):
+        return NOT_STARTED
+    return "켜짐"
+
+
 def plan() -> Plan:
     version = app_version()
     if version is not None and version < MIN_APP:
         return Plan(FEATURE, error="앱 %s 이상이 필요함(지금 %s)" % (".".join(map(str, MIN_APP)), ".".join(map(str, version))))
     return Plan(FEATURE, files=asset_wants(SRC, MOD_DIR, FILES), checks=key_checks(),
-                present=os.path.exists(os.path.join(MOD_DIR, "main.js")))
+                present=os.path.exists(os.path.join(MOD_DIR, "main.js")), note=run_state())
 
 
 def drop_our_keys() -> None:
@@ -135,13 +150,13 @@ def drop_our_keys() -> None:
 
 
 def install() -> None:
-    first = not os.path.exists(os.path.join(MOD_DIR, "main.js"))
     changed = copy_assets(SRC, MOD_DIR, FILES)
     print("mod 파일:", ", ".join(changed) + " 바꿈" if changed else "그대로")
     drop_our_keys()
     install_tabs_agent_name.refresh()  # my-tabs 가 있으면 ← → 아이콘을 넣는다(없으면 my-tabs 설치 때 들어감)
-    if first:
-        print("처음 한 번: 앱 명령 팔레트 → 'Nav history: start' 를 누르면 켜집니다(그 뒤로는 앱을 켤 때마다 저절로 켜짐).")
+    state = run_state()
+    if state != "켜짐":
+        print("nav-history:", state, "(또는 명령 팔레트 → 'Nav history: start'). 켜진 뒤부터 마우스 옆 버튼도 먹습니다.")
 
 
 def stop_tracker() -> None:

@@ -67,6 +67,7 @@ class Plan:
     present: bool = True  # False 면 '없음'(설치 안 됐거나 --remove 로 뺀 상태)
     error: str = ""
     error_state: str = ERROR
+    note: str = ""  # 최신일 때 상태 줄 괄호에 보일 말(적용할 일이 아님 — 예: nav-history '아직 안 켬')
 
 
 @dataclass(frozen=True)
@@ -203,7 +204,9 @@ def evaluate(plan: Plan) -> Status:
     if missing:
         parts.append("파일 없음: " + ", ".join(missing))
     parts += [c.label for c in plan.checks if not c.ok]
-    return Status(plan.feature, STALE if parts else LATEST, " · ".join(parts), files, checks)
+    if parts:
+        return Status(plan.feature, STALE, " · ".join(parts), files, checks)
+    return Status(plan.feature, LATEST, plan.note, files, checks)
 
 
 def safe_plan(feature: str, make: Callable[[], Plan]) -> Plan:
