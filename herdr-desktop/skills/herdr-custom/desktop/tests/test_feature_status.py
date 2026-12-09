@@ -107,7 +107,7 @@ def test_reinstall_after_stale_writes_only_that_feature(home):
     assert "title-sync   낡음(플러그인판과 다름: main.js)" in out
     assert "newtab-key   최신" in out
 
-    code, out = run(home, "setup.py", "--apply")
+    code, out = run(home, "setup.py", "--apply", "title-sync,newtab-key")  # 이름 없는 --apply 는 없음인 기능(nav-history 의 키 포함)도 깔아서 keys.json 이 바뀐다
     assert "바뀐 기능: title-sync" in out, out
     assert mtime(key_main) == t_key
     assert "keys.json" not in out.split("바뀐 파일:")[1].splitlines()[0]

@@ -11,7 +11,7 @@
   python setup.py --remove                          # 전부 되돌림
   python setup.py --choices --json                  # 고르기 화면용: 묶음별 기능·지금 상태·추천·함께 필요한 기능 (아무것도 안 바꿈)
 
-기능 이름: title-sync, image-paste, my-agents, tower, resume-all, claude-notes, claude-branch, my-tabs, newtab-key, my-spaces, app-settings
+기능 이름: title-sync, image-paste, my-agents, tower, resume-all, claude-notes, claude-branch, my-tabs, newtab-key, nav-history, my-spaces, app-settings
 기능 하나만 볼 땐 scripts/install_<…>.py --status / --dry-run 도 된다. 언제 무엇을 돌릴지는 SKILL.md 2갈래(2-3 행동 가이드).
 """
 from __future__ import annotations
@@ -66,13 +66,16 @@ FEATURES = [
             "+ 로 새 Claude 탭 → 탭 이름이 번호가 아님(Claude Code 또는 Claude 제목) / 탭을 끌면 점선 / x 한 번 → 빨갛게, 3초 안에 한 번 더 → 닫힘 / 우상단 Files 왼쪽에 Resume 버튼"),
     Feature("newtab-key", "install_newtab_key", "Ctrl+N → 새 터미널 탭(앱 자체 tab.new, 예전 ccd-key 치움)",
             "Ctrl+N → 지금 공간에 새 터미널 탭 하나"),
+    Feature("nav-history", "install_nav_history", "마우스 뒤로·앞으로 버튼(과 Alt+Shift+←/→, 목록 Ctrl+Shift+H·맥 Cmd+Shift+H)으로 방금 보던 세션·탭·공간으로 이동 (원본 dawidope/herdr-nav-history 0.2.0, 앱 0.1.16+)",
+            "처음 한 번 명령 팔레트 → 'Nav history: start' / 다른 세션을 몇 개 눌러 본 뒤 마우스 뒤로 버튼 → 방금 보던 세션으로, 앞으로 버튼 → 되돌아감(서버 탭도 같음)",
+            takes_key=True),
     Feature("my-spaces", "install_spaces_tree", "좌상단 Spaces: ▾/▸ 로 공간별 세션 목록·상태 펼치기",
             "좌상단 ▾/▸ 펼치기·접기 / 세션 줄 누르면 그 창으로 / 다른 공간으로 끌어 옮기기 / 같은 공간 안 순서 바꾸기"),
     Feature("app-settings", "install_app_settings", "앱 설정: 어두운 화면 + 사용 통계 안 보냄 (settings.json 두 항목만)",
             "앱 화면이 어두운 테마 (안 바뀌면 앱을 다시 켜기)"),
 ]
 ALIASES = {"지휘": "tower", "ctrl+n": "newtab-key", "ccd-key": "newtab-key", "title": "title-sync", "resume": "resume-all", "notes": "claude-notes", "branch": "claude-branch",
-           "settings": "app-settings", "설정": "app-settings"}
+           "settings": "app-settings", "설정": "app-settings", "nav": "nav-history", "back": "nav-history", "뒤로": "nav-history", "마우스": "nav-history"}
 BY_NAME = {f.name: f for f in FEATURES}
 
 # 고르기 화면(SKILL.md 「인자」 — AskUserQuestion 다중 선택)용 묶음. 질문 하나에 선택지 4개까지라 4개 이하로 묶는다.
@@ -80,12 +83,12 @@ BY_NAME = {f.name: f for f in FEATURES}
 GROUPS = [
     ("화면", ("my-tabs", "my-spaces", "my-agents", "title-sync")),
     ("우상단 버튼", ("tower", "resume-all", "claude-notes", "claude-branch")),
-    ("키·설정", ("image-paste", "newtab-key", "app-settings")),
+    ("키·설정", ("image-paste", "newtab-key", "nav-history", "app-settings")),
 ]
 SHORT = {
     "my-tabs": "상단 탭 바", "my-spaces": "좌상단 Spaces 펼치기", "my-agents": "좌하단 Agents 목록",
     "title-sync": "/rename → 탭 이름", "resume-all": "Resume 버튼: 세션 이어하기", "claude-notes": "Notes 버튼: 노트 패널", "claude-branch": "Branch 버튼: 세션 갈래", "tower": "Tower 버튼: 지휘·현황판",
-    "image-paste": "Ctrl+Shift+V 그림 붙여넣기", "newtab-key": "Ctrl+N 새 터미널 탭",
+    "image-paste": "Ctrl+Shift+V 그림 붙여넣기", "newtab-key": "Ctrl+N 새 터미널 탭", "nav-history": "마우스 뒤로·앞으로 세션 이동",
     "app-settings": "어두운 화면·통계 끔",
 }
 # 이 기능의 버튼이 들어가 있는 곳 — 같이 깔리지 않으면 눌러 볼 데가 없다

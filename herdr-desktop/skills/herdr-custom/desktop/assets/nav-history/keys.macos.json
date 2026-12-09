@@ -1,0 +1,7 @@
+{
+  "global": {
+    "alt-shift-left": "nav-history.back",
+    "alt-shift-right": "nav-history.forward",
+    "cmd-shift-h": "nav-history.list"
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "repo": "https://github.com/dawidope/herdr-nav-history",
+  "version": "0.2.0",
+  "commit": "94615d564c84f032a214ee46fadbd7aa306e4670",
+  "committed_at": "2026-12-03T16:34:38Z",
+  "license": "MIT (c) 2026 Dawid Wenderski",
+  "note": "assets/nav-history 안 파일은 위 commit 의 원본 그대로(바이트 단위, git blob 해시로 확인). 고치지 않는다. 올릴 땐 새 commit 의 코드를 검토한 뒤 이 파일의 commit·sha256 과 tests/nav_history_upstream.test.mjs 를 같이 바꾼다.",
+  "files": {
+    "main.js": {
+      "upstream_path": "mods/nav-history/main.js",
+      "git_blob": "957073f8f92b2c7c309bf87c30286e365cf615c2",
+      "sha256": "ade44fd6e62e339cf3bf52d59f292777156e84a5182bcba56f90d315630479df"
+    },
+    "history.js": {
+      "upstream_path": "mods/nav-history/history.js",
+      "git_blob": "61168ee68750b6e7d95b1f6475ba9931be91e5cd",
+      "sha256": "754909c06b9122481dfadd1e995a78278c464993fe841e28d991a28ab18eca47"
+    },
+    "mod.json": {
+      "upstream_path": "mods/nav-history/mod.json",
+      "git_blob": "b3f55a7456403c7ecda512952adb32aec17eb8c5",
+      "sha256": "6f0b1dc79d19d278b6cb9e73c7b212f16780e58a6d9a911bbfde8fb066c9fb44"
+    },
+    "LICENSE": {
+      "upstream_path": "mods/nav-history/LICENSE",
+      "git_blob": "a18cfd7084980c384c903c999fa2ee32380b5f46",
+      "sha256": "1b342f327a58ce55fab36639a37c78229fc14a72822f3b99857914cbbf759600"
+    },
+    "keys.json": {
+      "upstream_path": "keys.json",
+      "git_blob": "c0185e2efa2bdd41dd10134c70a69975ee8f23bc",
+      "sha256": "707a37bb23ead49cb8ebaf68dcb36b00d6f85f87250c84751c8f1a1a389be818"
+    },
+    "keys.macos.json": {
+      "upstream_path": "keys.macos.json",
+      "git_blob": "b191ea62cb8c3d6dc9c31a483c34976592d0f93f",
+      "sha256": "1d16bd66abf65bacae156b6de6ea308bdc679615f1e7c7931f7f62bb73f3e25d"
+    }
+  },
+  "tests": {
+    "tests/nav_history_upstream.test.mjs": {
+      "upstream_path": "tests/history.test.mjs",
+      "change": "history.js import 경로만 ../assets/nav-history/history.js 로"
+    }
+  },
+  "reviewed": "2026-12-09: 네트워크·exec·eval 호출 없음. 파일은 앱 홈의 nav-history.json·data/nav-history/{history.json,off} 만 읽고 쓴다. 앱 명령은 pane.focus·layout.select/show/hide·mod.open 류뿐."
+}

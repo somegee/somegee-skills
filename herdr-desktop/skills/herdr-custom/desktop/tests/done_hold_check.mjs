@@ -32,4 +32,19 @@ A = [ag("t1", "done", false), ag("t2", "idle", true, "tb2")]; st();
 A = [ag("t1", "idle", true)]; st();
 A = [ag("t1", "idle", false)];
 check("셸 창 누름(포커스 없음) → 쉬는 중", st(), "t1:idle");
+// 서버(원격 기기) 세션 — 뒤로 가기(pane.focus)로 옮겨도 눌러서 옮긴 것과 같다: 주소·탭·공간 id 에 기기 이름이 붙을 뿐
+const rag = (address, status, focused) => ({ address, status, focused, tab: "hs/tb1", space: "hs/s1" });
+A = [rag("hs/t1", "done", false), ag("t2", "idle", true, "tb2")]; SP = [{ id: "hs/s1", status: "done", tabs: [{ id: "hs/tb1", status: "done" }] }, { id: "s1", status: "idle", tabs: [{ id: "tb2", status: "idle" }] }];
+check("원격: 처음 끝남", st(), "hs/t1:done t2:idle");
+A = [rag("hs/t1", "idle", true), ag("t2", "idle", false, "tb2")]; SP = [{ id: "hs/s1", status: "idle", tabs: [{ id: "hs/tb1", status: "idle" }] }, { id: "s1", status: "idle", tabs: [{ id: "tb2", status: "idle" }] }];
+check("원격: 뒤로 가기로 옮김(앱은 idle) → 끝남 유지", st(), "hs/t1:done t2:idle");
+check("원격: 탭·공간도 끝남", JSON.stringify(shownSpaces().map((s) => [s.id, s.status, s.tabs.map((t) => t.status)])), '[["hs/s1","done",["done"]],["s1","idle",["idle"]]]');
+A = [rag("hs/t1", "idle", false), ag("t2", "idle", true, "tb2")];
+check("원격: 앞으로 가기로 이 PC 세션으로 → 쉬는 중", st(), "hs/t1:idle t2:idle");
+// 뒤로 가기가 끝남 세션을 두 번 연달아 지나가도(첫 세션은 보자마자 다음 세션으로) 각자 따로 계산한다
+A = [ag("t1", "done", false), rag("hs/t3", "done", false), ag("t2", "idle", true, "tb2")]; st();
+A = [ag("t1", "idle", true), rag("hs/t3", "done", false), ag("t2", "idle", false, "tb2")];
+check("연달아: 첫 세션 끝남 유지", st(), "t1:done hs/t3:done t2:idle");
+A = [ag("t1", "idle", false), rag("hs/t3", "idle", true), ag("t2", "idle", false, "tb2")];
+check("연달아: 둘째 세션을 보면 첫 세션은 놓고 둘째가 끝남 유지", st(), "t1:idle hs/t3:done t2:idle");
 process.exit(failed ? 1 : 0);

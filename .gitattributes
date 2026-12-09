@@ -1,1 +1,3 @@
 *.bat text eol=crlf
+herdr-desktop/skills/herdr-custom/desktop/assets/nav-history/* text eol=lf
+herdr-desktop/skills/herdr-custom/desktop/tests/nav_history_upstream.test.mjs text eol=lf

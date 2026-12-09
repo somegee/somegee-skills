@@ -197,6 +197,8 @@ def test_no_named_import_of_0116_only_exports():
         for name in files:
             if not name.endswith(".js"):
                 continue
+            if os.path.basename(root) == "nav-history":
+                continue  # 원본 그대로 가져온 mod — install_nav_history.py 가 앱 0.1.16 미만이면 설치를 막는다(MIN_APP)
             path = os.path.join(root, name)
             with open(path, encoding="utf-8") as f:
                 src = f.read()

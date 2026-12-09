@@ -1,0 +1,15 @@
+{
+  "place": "none",
+  "title": "Nav history",
+  "overlay": { "kind": "window", "frame": "none", "width": 2, "height": 2 },
+  "palette": [
+    { "title": "Nav history: start", "command": "mod.open", "args": { "name": "nav-history" }, "words": "back forward mouse navigation history" },
+    { "title": "Nav history: list", "command": "nav-history.menu-list", "words": "back forward mouse navigation history" },
+    { "title": "Nav history: back", "command": "nav-history.menu-back", "words": "previous navigation history" },
+    { "title": "Nav history: forward", "command": "nav-history.menu-forward", "words": "next navigation history" },
+    { "title": "Nav history: status", "command": "nav-history.status", "words": "navigation history" },
+    { "title": "Nav history: settings", "command": "nav-history.settings", "words": "navigation history config mouse buttons" },
+    { "title": "Nav history: clear", "command": "nav-history.clear", "words": "navigation history reset" },
+    { "title": "Nav history: stop", "command": "nav-history.stop", "words": "navigation history off" }
+  ]
+}
