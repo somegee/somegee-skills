@@ -100,7 +100,7 @@ my-agents 가 3초마다 `hc get` 으로 읽어 `shared("agent.msgs")` 로 내�
 - 물려줄 옵션은 허용 목록(`KEEP_FLAGS`·`KEEP_VALUE_FLAGS`): 권한(`--dangerously-skip-permissions`·`--allow-dangerously-skip-permissions`·`--permission-mode`)·`--model`·`--add-dir`·`--plugin-dir`·`--settings`·`--mcp-config`. 세션을 정하는 `--resume`·`-c`·`--session-id`·`--fork-session`·`-p` 와 첫 메시지는 뺀다. 창 안에서 Shift+Tab 으로 바꾼 권한 모드는 안 따라간다(시작 옵션 기준).
 - 갈래 이름(사용자 결정 2026-11-30): 갈래는 `/rename` 이름까지 복사해 탭·`/resume` 목록이 원래와 똑같아져서 `--name "<원래 이름>_br"` 을 붙인다(이미 있는 탭 이름이면 `_br2`, `_br3` …, 갈래의 갈래는 뒤 번호만 올림). 원래 이름 = `hc get` 의 `title`(Claude 가 내보내는 창 제목, 일하는 중 표시 ✳·점자 스피너는 뗌), 없거나 `Claude Code` 같은 기본 제목이면 이름 붙인 탭 이름, 그것도 없으면 `--name` 없이. 창 제목이 바뀌면 탭 이름은 title-sync 가 따라간다. `/resume` 목록의 `HEAD` 는 git 브랜치 칸(폴더가 git 저장소가 아니면 늘 HEAD)이라 손댈 수 없다.
 - 새 탭: `run("tab.new", {space, folder, argv, focus: true})`. `focus: true` 면 **지금 탭 바로 오른쪽**에 생긴다(2026-11-30 `herdr-app do` 로 확인 — `focus: false` 는 맨 끝). argv 는 앱이 대화형 셸로 감싸 돌리므로(`powershell -NoExit -Command "& 'claude' …"`) claude 를 끝내도 셸이 남는다. 새 claude 가 시작하면 세션 이름표 훅이 새 id 를 단다.
-- 원격 기기 탭은 뺐다(`tab.new` 가 그 기기에 열리는지 미확인).
+- **원격 기기 탭(0.20.3~):** 막았던 것을 풀었다. 공간·탭 id 는 `<기기>/` 가 붙고 공간은 그 기기 core 문서에 있어(`SpaceInfo.machine`, 새 터미널은 그 기기에서 시작) 지금 공간에 `tab.new` 하면 그 기기에서 돈다 — 그래서 서버 웹 관제 화면에도 같은 탭이 보인다. 이름표는 `terminals()` 에 없으면 `hc get` 의 `labels`, 폴더는 그 기기 경로 그대로. foreground 가 셸이면 그 기기에서 `exec("ps", ["-eo", "pid=,ppid=,args="], {on})` → `psToProcs` → `findClaudeArgv`(Windows 기기면 ps 가 없어 실패 → '돌고 있지 않음'). Linux 서버는 셸에 `ccd` 를 쳐서 켠 탭도 foreground 가 claude 로 잡힌다(2026-12-09 `hc get homeserver/t70`).
 
 ## 예전 ccd-key (0.9.0 에 뺌)
 

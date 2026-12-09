@@ -9,7 +9,9 @@
 //
 // 세션 id 는 이름표 claude.session(herdr-desktop 훅), 옵션·폴더는 그 터미널에서 지금 도는 claude 프로세스
 // (hc get --json 의 foreground.argv·cwd)에서 읽는다. Windows 에서 셸에 claude 를 쳐서 켠 탭은 foreground 가 셸로 잡혀서
-// 셸 아래(3단계까지) claude 프로세스의 CommandLine 을 읽는다(폴더는 셸 cwd). 이 PC 터미널만(원격 기기 탭은 안내만).
+// 셸 아래(3단계까지) claude 프로세스의 CommandLine 을 읽는다(폴더는 셸 cwd).
+// 다른 기기(원격, 주소 '<기기>/tNN') 탭도 된다(0.20.3): 그 기기 공간에 tab.new 하면 그 기기에서 돈다. 이름표·hc get 은
+// 원격 주소 그대로 읽고, foreground 가 셸이면 그 기기에서 ps 로 셸 아래 claude 를 찾는다(Linux 등 ps 가 있는 기기).
 // 열 때: my-tabs 의 Branch 버튼 → openOverlay({ mod: "claude-branch", kind: "dialog", ... }).
 // 열리자마자 갈래를 만들고, 되면 알림을 띄우고 닫힌다. 안 되면 까닭을 보여 준다(Esc 로 닫힘).
 
@@ -110,20 +112,36 @@ export function findClaudeArgv(list, rootPid) {
   return null;
 }
 
+// 원격 주소 '<기기>/tNN' 의 기기 이름. 이 PC 터미널이면 null.
+export function machineOf(address) {
+  const s = String(address ?? "");
+  const i = s.lastIndexOf("/");
+  return i > 0 ? s.slice(0, i) : null;
+}
+
+// `ps -eo pid=,ppid=,args=` 출력 → findClaudeArgv 가 읽는 꼴. Name 은 첫 낱말의 파일 이름.
+export function psToProcs(text) {
+  const out = [];
+  for (const line of String(text ?? "").split(/\r?\n/)) {
+    const m = line.match(/^\s*(\d+)\s+(\d+)\s+(.*)$/);
+    if (!m) continue;
+    const first = m[3].trim().split(/\s+/)[0] ?? "";
+    out.push({ ProcessId: Number(m[1]), ParentProcessId: Number(m[2]), Name: first.split(/[\\/]/).pop(), CommandLine: m[3].trim() });
+  }
+  return out;
+}
+
 // ---- 지금 보고 있는 터미널 ----
 
 function currentTarget() {
   const f = focused();
   const address = f?.terminal ?? f?.shown ?? null;
   if (!address) return { error: "보고 있는 터미널이 없습니다. Claude 탭을 누른 뒤 다시 누르세요." };
-  if (String(address).includes("/")) return { error: "다른 기기의 탭은 아직 갈래를 만들 수 없습니다(이 PC 탭만)." };
   const t = terminals().find((x) => x.address === address);
-  const session = t?.labels?.["claude.session"];
-  if (!session || !SESSION_RE.test(session)) {
-    return { error: "이 탭엔 Claude 세션 이름표가 없습니다. (이 탭에서 claude 를 다시 켜면 붙습니다)" };
-  }
   const tab = spaces().flatMap((s) => s.tabs ?? []).find((tb) => tb.id === f?.tab);
-  return { address, session, space: f?.space ?? null, cwd: f?.cwd ?? null, tabName: tab?.named ? tab.name : null };
+  // 이름표는 terminals() 에 없으면 hc get 의 labels 로 다시 본다(원격 터미널).
+  return { address, machine: machineOf(address), session: t?.labels?.["claude.session"] ?? null,
+    space: f?.space ?? null, cwd: f?.cwd ?? null, tabName: tab?.named ? tab.name : null };
 }
 
 async function terminalInfo(address) {
@@ -138,9 +156,17 @@ const PS_LIST = "[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding
   + "| Select-Object ProcessId,ParentProcessId,Name,CommandLine | ConvertTo-Json -Compress";
 const PS_TIMEOUT_MS = 15000;
 
-async function claudeUnder(shell) {
+const PS_ARGS = ["-eo", "pid=,ppid=,args="];
+
+async function claudeUnder(shell, machine) {
   const pid = Number(shell?.pid);
   if (!pid) return null;
+  if (machine) { // 다른 기기: 그 기기의 ps (Windows 기기면 실패 → null)
+    const r = await exec("ps", PS_ARGS, { on: machine, timeout: PS_TIMEOUT_MS });
+    if (r.code !== 0) return null;
+    const found = findClaudeArgv(psToProcs(r.stdout), pid);
+    return found ? { argv: found, cwd: shell.cwd } : null;
+  }
   const res = await exec("powershell", ["-NoProfile", "-Command", PS_LIST], { timeout: PS_TIMEOUT_MS });
   if (res.code !== 0 || !res.stdout.trim()) return null;
   const argv = findClaudeArgv(JSON.parse(res.stdout.trim()), pid);
@@ -162,15 +188,19 @@ export default class ClaudeBranch extends View {
     cx.spawn(async (cx) => {
       try {
         const info = await terminalInfo(target.address);
+        const session = target.session ?? info.labels?.["claude.session"];
+        if (!session || !SESSION_RE.test(session)) {
+          throw new Error("이 탭엔 Claude 세션 이름표가 없습니다. (이 탭에서 claude 를 다시 켜면 붙습니다)");
+        }
         let fg = info.foreground ?? null;
-        if (!isClaudeProcess(fg)) fg = (await claudeUnder(fg ?? info).catch(() => null)) ?? fg;
+        if (!isClaudeProcess(fg)) fg = (await claudeUnder(fg ?? info, target.machine).catch(() => null)) ?? fg;
         if (!isClaudeProcess(fg)) throw new Error("이 탭에서 Claude 가 돌고 있지 않습니다. claude 를 켠 탭에서 누르세요.");
         const name = branchName(baseTitle(info.title) ?? baseTitle(target.tabName), takenNames());
-        const args = { argv: branchArgv(target.session, fg.argv, name), focus: true };
+        const args = { argv: branchArgv(session, fg.argv, name), focus: true };
         const folder = fg.cwd || target.cwd;
         if (folder) args.folder = folder;
         if (target.space) args.space = target.space;
-        run("tab.new", args); // focus: true 면 지금 탭 바로 오른쪽에 생긴다
+        run("tab.new", args); // focus: true 면 지금 탭 바로 오른쪽에 생긴다. 원격 공간이면 그 기기에서 돈다
         notify({ title: name ? `갈래 '${name}' 를 새 탭에 열었습니다` : "갈래를 새 탭에 열었습니다", body: "원래 세션은 이 탭에 그대로 있습니다.", level: "success" });
         closeOverlay(props().overlay);
       } catch (e) {

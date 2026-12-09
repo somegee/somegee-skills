@@ -155,6 +155,44 @@ def test_claude_under_shell(tmp_path):
 
 
 @pytest.mark.skipif(not NODE, reason="node 없음")
+def test_remote_machine_and_ps(tmp_path):
+    """다른 기기 탭(0.20.3): 주소에서 기기 이름, 그 기기 ps 출력에서 셸 아래 claude 를 찾는다."""
+    ps = "\n".join([
+        "      1       0 /sbin/init",
+        "   3288762       1 bash -i",
+        "   3288775 3288762 /home/u/.local/bin/claude --dangerously-skip-permissions --model opus",
+        "   4000000       1 bash -i",
+        "   4000001 4000000 node /usr/lib/node_modules/@anthropic-ai/claude-code/cli.js --permission-mode plan",
+        "garbage line",
+    ])
+    script = "const herdrApi = {};\n" + mod_pure_source() + "\n".join([
+        "const procs = psToProcs(%s);" % json.dumps(ps),
+        "console.log(JSON.stringify({",
+        "  m1: machineOf('homeserver/t70'), m2: machineOf('t9q'), m3: machineOf(null),",
+        "  n: procs.length, name: procs[2].Name,",
+        "  native: findClaudeArgv(procs, 3288762), npm: findClaudeArgv(procs, 4000000), none: findClaudeArgv(procs, 999),",
+        "}));",
+    ])
+    p = tmp_path / "remote.mjs"
+    p.write_text(script, encoding="utf-8")
+    r = subprocess.run([NODE, str(p)], capture_output=True, text=True, encoding="utf-8", timeout=30)
+    assert r.returncode == 0, r.stderr
+    got = json.loads(r.stdout)
+    assert got["m1"] == "homeserver" and got["m2"] is None and got["m3"] is None
+    assert got["n"] == 5 and got["name"] == "claude"
+    assert got["native"] == ["/home/u/.local/bin/claude", "--dangerously-skip-permissions", "--model", "opus"]
+    assert got["npm"] == ["claude", "--permission-mode", "plan"]
+    assert got["none"] is None  # 없는 셸 pid
+
+
+def test_remote_tabs_not_blocked():
+    with open(MAIN_JS, encoding="utf-8") as f:
+        src = f.read()
+    assert "다른 기기의 탭은 아직" not in src
+    assert "claudeUnder(fg ?? info, target.machine)" in src
+
+
+@pytest.mark.skipif(not NODE, reason="node 없음")
 def test_mod_parses(tmp_path):
     p = tmp_path / "main.mjs"
     shutil.copy(MAIN_JS, p)
