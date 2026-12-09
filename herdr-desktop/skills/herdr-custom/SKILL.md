@@ -34,7 +34,7 @@ K="$(ls -d ~/.claude/plugins/cache/*/herdr-desktop/*/skills/herdr-custom 2>/dev/
   - 「새 레이아웃 `my-main` 만들기」 — `own`에 `my-main`이 이미 있으면 이 선택지는 빼고 Other(직접 입력)로 새 이름을 받게 질문 문장에 적는다. `shown`이 기본 레이아웃이면 이게 `(추천)`.
   - 고른 이름을 `--layout`으로 넘긴다. 있는 이름이면 거기로 전환해 얹고, 없는 이름이면 기본 `main`을 복제해 새로 만든 뒤 얹는다. 새 레이아웃은 기능 칸만 있는 깨끗한 판이라, 쓰던 레이아웃에 손으로 넣은 칸은 안 따라온다(쓰던 것은 그대로 남고 `Ctrl+Shift+L`로 돌아갈 수 있다).
   - 기본 레이아웃 이름(`main`·`terminals`·`win98`)은 못 쓴다(앱이 시작할 때 원본으로 되돌림) — 직접 입력으로 들어오면 다시 묻는다.
-- **`상태`(`status`)**: `python "$K/desktop/setup.py" --status` 결과를 기능별 한 줄로 전한다. 아무것도 안 바꾼다.
+- **`상태`(`status`)**: `python "$K/desktop/setup.py" --status` 결과를 기능별 한 줄로 전하되, 기능 이름만으론 뭔지 모르니 \`BLURB\` 한 문장(상태표의 └ 줄)을 같이 적는다. 아무것도 안 바꾼다.
 - **`설치`(`install`·`커스텀`·`세팅`)**: 아래 순서. 1-3 행동 가이드의 규칙(최신은 안 건드림, 손으로 고친 흔적은 멈춤)은 그대로다.
   1. `python "$K/desktop/setup.py" --choices --json`을 읽는다(아무것도 안 바꿈). `app` 줄에 `10061`·`못 찾음`이 있으면 앱을 트레이까지 끄고 다시 켜 달라고 하고 멈춘다.
   2. **AskUserQuestion 한 번**에 `groups`마다 질문 하나 + 맨 끝에 레이아웃 질문 하나(위 「레이아웃 질문」 항목, 단일 선택 — 질문은 모두 4개 이하). 기능 질문은 (`multiSelect: true`, 머리표 = `title`). 선택지 이름 = `label`, 설명 = `state_label`(낡음이면 `detail` 요약) + `desc` 한 줄. `recommended`면 이름 끝에 `(추천)`. `state`가 `patch-missing`·`error`인 기능은 선택지에서 빼고 질문 문장에 "○○는 지금 깔 수 없음(이유)"로 적는다. 묶음의 선택지가 2개 미만이 되면 그 질문은 빼고 남은 묶음에 덧붙이지 않는다(질문당 4개 한도).

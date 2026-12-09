@@ -91,6 +91,21 @@ SHORT = {
     "image-paste": "Ctrl+Shift+V 그림 붙여넣기", "newtab-key": "Ctrl+N 새 터미널 탭", "nav-history": "마우스 뒤로·앞으로 세션 이동",
     "app-settings": "어두운 화면·통계 끔",
 }
+# 상태표에 붙이는 한 문장 — 이름만 봐선 뭔지 모르는 사용자용(기능을 더하면 여기에도 넣는다, 테스트가 잡음)
+BLURB = {
+    "title-sync": "/rename 하거나 Claude 가 제목을 지으면 상단 탭 이름이 따라 바뀝니다.",
+    "image-paste": "Ctrl+Shift+V 로 클립보드 그림을 Claude 에 붙여넣습니다.",
+    "my-agents": "좌하단 Agents 목록에 세션 이름과 지금 하는 일만 보이고, 우클릭으로 '끝남' 표시를 할 수 있습니다.",
+    "tower": "우상단 Tower 에서 한곳에 지시하면 여러 Claude 세션에 나눠 보내고 칸반 현황판으로 보여 줍니다.",
+    "resume-all": "재부팅 뒤 셸만 남은 Claude 세션들을 우상단 Resume 으로 한 번에 이어합니다.",
+    "claude-notes": "우상단 Notes 로 보고 있는 Claude 세션의 notes 를 오른쪽 패널에서 봅니다.",
+    "claude-branch": "우상단 Branch 로 보고 있는 Claude 세션을 새 탭에 갈래로 복사해 엽니다.",
+    "my-tabs": "상단 탭을 다듬습니다(탭 이름·끌 때 점선·x 두 번 눌러 닫기·우상단 버튼 자리).",
+    "newtab-key": "Ctrl+N 으로 새 터미널 탭을 엽니다.",
+    "nav-history": "마우스 뒤로·앞으로 옆 버튼으로 방금 보던 세션·탭으로 오갑니다.",
+    "my-spaces": "좌상단 Spaces 에서 공간별 세션을 펼치고, 세션을 끌어 다른 공간으로 옮깁니다.",
+    "app-settings": "앱을 어두운 화면으로 하고 사용 통계 전송을 끕니다.",
+}
 # 이 기능의 버튼이 들어가 있는 곳 — 같이 깔리지 않으면 눌러 볼 데가 없다
 NEEDS = {"tower": ("my-tabs",), "resume-all": ("my-tabs",), "claude-notes": ("my-tabs",), "claude-branch": ("my-tabs",)}
 
@@ -172,11 +187,12 @@ def layout_line() -> str:
 
 def print_status(statuses: dict, as_json: bool) -> int:
     if as_json:
-        print(json.dumps({"features": [s.as_dict() for s in statuses.values()], "app": app_line(), "layout": layout_info(), "addons": addon_rows()},
+        print(json.dumps({"features": [{**s.as_dict(), "blurb": BLURB[s.feature]} for s in statuses.values()], "app": app_line(), "layout": layout_info(), "addons": addon_rows()},
                          ensure_ascii=False, indent=2))
     else:
         for s in statuses.values():
             print(s.line())
+            print("    └ " + BLURB[s.feature])
         print()
         print(app_line())
         print(layout_line())
@@ -200,7 +216,7 @@ def choices(statuses: dict) -> dict:
         for n in names:
             st = statuses[n]
             items.append({"name": n, "label": SHORT[n], "desc": BY_NAME[n].desc, "state": st.state, "state_label": st.label,
-                          "detail": st.detail, "recommended": st.state in fl.NEEDS_APPLY, "needs": list(NEEDS.get(n, ()))})
+                          "detail": st.detail, "blurb": BLURB[n], "recommended": st.state in fl.NEEDS_APPLY, "needs": list(NEEDS.get(n, ()))})
         groups.append({"title": title, "features": items})
     return {"groups": groups, "app": app_line(), "layout": layout_info(), "addons": addons_lines()}
 

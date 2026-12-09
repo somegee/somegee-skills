@@ -202,6 +202,12 @@ def test_unknown_app_version_does_not_block(monkeypatch):
     assert not nav.plan().error
 
 
+def test_every_feature_has_one_line_blurb():
+    import setup
+    assert set(setup.BLURB) == set(setup.BY_NAME)
+    assert all(text.strip().endswith(".") for text in setup.BLURB.values())
+
+
 def test_setup_lists_nav_history_in_keys_group(home, fake_app):
     code, out = run_env(home, "--choices", "--json", fake_app=fake_app, script="setup.py")
     groups = {g["title"]: [f["name"] for f in g["features"]] for g in json.loads(out)["groups"]}
