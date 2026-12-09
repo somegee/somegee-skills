@@ -177,4 +177,5 @@ Claude는 `/rename` 이름을 **창 제목**으로 내보내고, 서버 herdr-co
 웹 관제 화면이 이 둘로 `~/.claude/projects/<project>/<session>.jsonl`을 찾아 대화를 보여 준다. herdr 밖에서는 아무것도 안 한다.
 - 훅은 백그라운드(`async`, 0.9.1)로 돈다 — 세션 시작을 막지 않는 대신 이름표가 몇 초 늦게 붙을 수 있다(보안 프로그램 있는 Windows는 셸 하나 띄우는 데 1초쯤). 이름표를 읽는 쪽은 없으면 나중에 다시 읽게 만든다.
 - 이름표가 안 보이면: 그 터미널의 claude를 한 번 다시 켠다(훅은 세션 시작 때만 돈다). `hc get --json -- tN`의 `labels`로 확인.
+- **대화형이 아닌 claude(`claude -p`·Agent SDK)는 이름표를 안 단다**(0.20.2). 훅·스크립트가 띄운 `claude -p` 는 부모 창의 `HC_TERMINAL_ID` 를 물려받아 부모 창 이름표를 자기 세션으로 덮었고, Branch·Resume 이 엉뚱한 요약 세션을 열었다. 훅의 `CLAUDE_CODE_ENTRYPOINT` 가 `sdk` 로 시작하면 건너뛴다(대화형은 `cli`, `claude -p` 는 부모가 `cli` 여도 `sdk-cli` — 2026-12-09 재현). 이미 덮인 이름표는 그 탭 claude 가 다시 시작(/clear·resume·새로)할 때 고쳐진다. 덮였는지는 이름표가 가리키는 `.jsonl` 의 `"entrypoint"` 가 `sdk-cli` 인지로 안다.
 - `python`이나 `python3` 중 하나가 PATH에 있어야 한다.

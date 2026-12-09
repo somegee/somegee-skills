@@ -36,6 +36,35 @@ def test_main_outside_herdr_does_nothing(monkeypatch):
     assert called == []
 
 
+def run_main(monkeypatch, entrypoint):
+    """herdr 터미널 안, 정상 훅 입력으로 main() 을 돌려 hc label 을 불렀는지 돌려준다."""
+    import io
+    import json
+    monkeypatch.setenv("HC_TERMINAL_ID", "t9q")
+    if entrypoint is None:
+        monkeypatch.delenv("CLAUDE_CODE_ENTRYPOINT", raising=False)
+    else:
+        monkeypatch.setenv("CLAUDE_CODE_ENTRYPOINT", entrypoint)
+    event = {"session_id": SID, "transcript_path": f"/home/me/.claude/projects/-home-me-ws/{SID}.jsonl"}
+    monkeypatch.setattr(label_session.sys, "stdin", io.StringIO(json.dumps(event)))
+    monkeypatch.setattr(label_session, "find_hc", lambda: "hc")
+    called = []
+    monkeypatch.setattr(label_session.subprocess, "run", lambda args, **k: called.append(args))
+    assert label_session.main() == 0
+    return called
+
+
+def test_main_interactive_labels_terminal(monkeypatch):
+    for entry in ("cli", None):  # 예전 판 claude 는 값을 안 줄 수 있다 → 그때도 단다
+        assert run_main(monkeypatch, entry) == [["hc", "label", "t9q", f"claude.session={SID}", "claude.project=-home-me-ws"]]
+
+
+def test_main_skips_claude_p_and_sdk(monkeypatch):
+    """훅·스크립트가 띄운 claude -p 는 부모 창의 HC_TERMINAL_ID 를 물려받는다 — 부모 이름표를 덮으면 안 된다."""
+    for entry in ("sdk-cli", "sdk-ts", "sdk-py"):
+        assert run_main(monkeypatch, entry) == []
+
+
 def test_hook_command_runs_in_any_windows_shell():
     """cmd 로 켠 claude 는 훅을 cmd 문법으로 돌린다 — bash 전용 >/dev/null 이 있으면 통째로 실패했다(0.11.3)."""
     import json
