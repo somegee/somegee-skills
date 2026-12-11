@@ -4,6 +4,8 @@
 - 세션 줄: 세션명(my-agents 와 같은 규칙) + 오른쪽 상태(작업 중 스피너 / Needs you / 끝남 / 쉬는 중).
   작업 중이면 아래 작은 글씨로 지금 하는 일(status.msg).
 - 세션 줄을 누르면 그 창으로 이동(pane.focus). 사이드바가 좁은(compact) 모드에선 기존 그대로.
+- 세션 줄 오른쪽에 터미널 주소(t7)·지난 시간, 하루 넘게 쉰 세션은 흐리게(row_info.py 와 같은 규칙, 0.22.0).
+- 접힌 공간 줄엔 세션 수와 그 안에서 가장 급한 상태, 기기 줄엔 그 기기의 세션 수. 세션이 없는 공간 줄은 낮고 흐리게.
 - 세션 줄을 끌어 다른 공간 줄(또는 그 공간의 세션 줄) 위에 놓으면 그 공간으로 옮긴다(같은 기기만, 프로그램은 안 끊김).
   놓일 공간 줄엔 점선 테두리. 옮긴 뒤엔 그 공간을 펼치고 옮긴 창으로 이동.
   목록 안 빈 곳에 놓거나, 목록 밖으로 나가거나, 밖을 누르면 취소. 못 옮기면 알림을 띄우고 원래 공간에 되돌린다.
@@ -39,6 +41,7 @@ from patchlib import apply_patches, ensure_imports, rebuild, register  # noqa: E
 import addons  # noqa: E402
 from featurelib import Plan, run_cli  # noqa: E402
 import done_hold  # noqa: E402
+import row_info  # noqa: E402
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
@@ -47,6 +50,12 @@ CLONE = FEATURE = "my-spaces"
 
 HELPERS = r'''
 // ---- my-spaces: 공간 아래 세션 목록 ----
+''' + row_info.ROW_JS + r'''
+const TIME_TICK_MS = 30000; // 지난 시간을 다시 그리는 간격
+const BARE_ROW_H = 24; // 세션이 없는 공간 줄 높이(보통 30)
+const BARE_CHIP = 14; // 그 줄의 색 칩 크기(보통 18)
+const SPACES_HEAD_H = 31; // "Spaces" 머리줄 높이 — 칸 높이를 내놓을 때 더한다
+const ROLL_RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
 const MSG_POLL_MS = 3000; // 지금 하는 일을 다시 읽는 간격
 const MSGS_KEY = "agent.msgs"; // my-agents 가 내놓는 {주소: 지금 하는 일}
 // 세션 옮기기: 기다리는 간격·한도
@@ -90,6 +99,21 @@ function statusMark(t, s) {
   if (s === "blocked") return div().flex_none().px(6).h(18).rounded(5).bg(t.blocked + "26").text_size(10.5).font_semibold().text_color(t.blocked).flex().items_center().child("Needs you");
   if (s === "idle") return div().size(7).mx(3).flex_none().rounded(4).border(1.5).border_color(t.idle ?? t.dim);
   return div().size(7).mx(3).flex_none().rounded(4).bg(s === "done" ? (t.done ?? t.dim) : t.dim + "00");
+}
+
+// 지난 시간(Agents 목록과 같은 표기)
+function elapsed(ms) {
+  const m = Math.floor(ms / 60000);
+  if (m < 1) return "<1m";
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  return h < 24 ? `${h}h` : `${Math.floor(h / 24)}d`;
+}
+
+// 접힌 공간 줄에 붙는 상태 표시: 확인 필요는 좁은 ! 칸, 나머지는 세션 줄과 같은 표시
+function rollMark(t, s) {
+  if (s === "blocked") return div().size(14).flex_none().rounded(4).bg(t.blocked + "26").text_size(10.5).font_bold().text_color(t.blocked).flex().items_center().justify_center().child("!");
+  return statusMark(t, s);
 }
 
 function loadOpenState() {
@@ -173,6 +197,26 @@ METHODS = r'''
     return this.snap().bySpace.get(w.id) ?? [];
   }
 
+  // 상태가 바뀐 시각(ms). my-agents 가 있으면 그쪽 값(두 목록이 같은 시간을 보이게), 없으면 앱이 주는 값. 모르면 0.
+  sinceOf(a) {
+    return (this.sharedMsgs && (shared(SINCE_KEY) ?? {})[a.address]) || a.since || 0;
+  }
+
+  // 접힌 공간 줄 오른쪽: 그 안에서 가장 급한 상태 + 세션 수
+  rollup(w, t) {
+    const list = this.sessionsOf(w);
+    const top = list.reduce((m, a) => ((ROLL_RANK[a.status] ?? 0) > ROLL_RANK[m] ? a.status : m), "idle");
+    return h_flex().flex_none().gap(6).items_center().text_size(11).text_color(t.dim)
+      .when(top !== "idle", (el) => el.child(rollMark(t, top)))
+      .child(String(list.length));
+  }
+
+  // 이 칸의 높이를 내놓는다 — my-agents 가 아래 칸 높이의 한도를 정할 때 쓴다(row_info.py)
+  shareHeight() {
+    const h = this.listH > 0 ? this.listH + SPACES_HEAD_H : 0;
+    if (h > 0 && Math.abs(h - (Number(shared(HEIGHT_KEY)) || 0)) >= 2) setShared(HEIGHT_KEY, h);
+  }
+
   agentMsgs() {
     if (!this.sharedMsgs) return this.msgs;
     return new Map(Object.entries(shared(MSGS_KEY) ?? {}));
@@ -192,9 +236,12 @@ METHODS = r'''
     const msgs = this.agentMsgs();
     const tabs = new Map((w.tabs ?? []).map((tab) => [tab.id, tab]));
     const shown = focused()?.agent;
+    const now = Date.now();
     return list.map((a) => {
       const msg = a.status === "working" ? msgs.get(a.address) : null;
       const on = a.address === shown;
+      const since = this.sinceOf(a);
+      const stale = isStale(a, since, now);
       return h_flex().id(`space-agent-${a.address}`).pl(36).pr(8).h(msg ? 38 : 26).flex_none().gap(8).items_center().rounded(7)
         .text_size(12.5)
         .when(on, (el) => el.bg(t.raised))
@@ -209,8 +256,10 @@ METHODS = r'''
         })
         .on_click(() => run("pane.focus", { pane: a.pane }))
         .child(v_flex().flex_1().min_w(0)
-          .child(div().truncate().text_color(on ? t.foreground : t.muted).child(sessionName(tabs.get(a.tab), leads.get(a.tab), a)))
+          .child(div().truncate().text_color(on ? t.foreground : stale ? t.dim : t.muted).child(sessionName(tabs.get(a.tab), leads.get(a.tab), a)))
           .when(Boolean(msg), (el) => el.child(div().truncate().text_size(11).text_color(t.dim).child(msg))))
+        .child(addressTag(t, a.address, a.status))
+        .when(since > 0, (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(elapsed(now - since))))
         .child(statusMark(t, a.status));
     });
   }
@@ -420,6 +469,7 @@ METHODS = r'''
   }
 
   trackKept(cx) {
+    this.shareHeight();
     const sp = spaces();
     const now = Date.now();
     const live = new Set(sp.map((s) => s.id));
@@ -521,7 +571,7 @@ METHODS = r'''
     const slug = `${g.machine ?? "local"}-${g.name}`;
     const color = g.color ?? "ansi6";
     const fill = color.startsWith("#") ? color : (MARK[color] ?? t[color]);
-    return h_flex().id(`space-kept-${slug}`).px(8).h(30).flex_none().gap(9).items_center().rounded(8)
+    return h_flex().id(`space-kept-${slug}`).px(8).h(BARE_ROW_H).flex_none().gap(9).items_center().rounded(8)
       .hover((s) => s.bg(t.hover))
       .when(this.dropOver === pid, (el) => el.border(1.5).border_dashed().border_color(t.accent).bg(t.hover))
       .tooltip("세션 없음 · 누르면 새 탭으로 다시 엽니다 · 세션을 끌어다 놓을 수 있습니다")
@@ -536,7 +586,7 @@ METHODS = r'''
       })
       .on_click((_e, cx) => { cx.spawn(async (cx) => { await this.reviveKept(g, cx); }); })
       .child(div().w(12).flex_none())
-      .child(h_flex().size(18).flex_none().rounded(5).bg(fill).opacity(0.4).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child([...g.name][0]?.toUpperCase() ?? "?"))
+      .child(h_flex().w(18).flex_none().justify_center().child(h_flex().size(BARE_CHIP).flex_none().rounded(4).bg(fill).opacity(0.4).items_center().justify_center().text_size(8.5).font_bold().text_color("#ffffff").child([...g.name][0]?.toUpperCase() ?? "?")))
       .child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(g.name))
       .child(div().id(`space-kept-x-${slug}`).size(18).flex_none().flex().items_center().justify_center().rounded(4)
         .text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground))
@@ -560,6 +610,8 @@ TREE_PATCHES = [
      "    this.dropOver = null; // 놓일 공간 id\n"
      "    this.dropRow = null; // drop target session row (reorder inside a space)\n"
      "    cx.timer.every(MSG_POLL_MS, (cx) => this.pollMsgs(cx));\n"
+     "    cx.timer.every(TIME_TICK_MS, (cx) => cx.notify()); // 지난 시간 글자\n"
+     "    this.listH = 0; // 목록 높이(px) — shareHeight 가 내놓는다\n"
      "    this.kept = loadKept(); // 세션이 0개가 돼 사라진 공간들(빈 줄로 그린다)\n"
      "    this.seenSpaces = {}; // 공간 id → 마지막으로 본 모습\n"
      "    this.goneSpaces = {}; // 방금 사라져 확인을 기다리는 공간\n"
@@ -588,6 +640,31 @@ TREE_PATCHES = [
      "          .gap(9)\n          .items_center()\n          .child(this.chev(w, t, this.sessionsOf(w).length > 0))\n"
      "          .when(Boolean(tree),"),
     ("\n  render() {", METHODS),
+]
+
+# 공간 줄·기기 줄에 붙이는 것(0.22.0): 접힌 공간의 세션 수·상태, 세션 없는 공간 줄 낮추기, 기기별 세션 수, 칸 높이 재기
+CHIP_OLD = '.when(!tree, el => el.child(h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child(spaceAvatar(w.name))))'
+CHIP_NEW = ('.when(!tree, el => el.child(h_flex().w(18).flex_none().justify_center().child(h_flex().size(bare ? BARE_CHIP : 18).flex_none().rounded(bare ? 4 : 5).bg(fill)'
+            '.when(bare, (c) => c.opacity(0.5)).items_center().justify_center().text_size(bare ? 8.5 : 10.5).font_bold().text_color("#ffffff").child(spaceAvatar(w.name)))))')
+NAME_OLD = ".child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(t.foreground).child(w.name))"
+MACHINE_OLD = '.when(!collapsed, el => el.child(div().flex_1().truncate().child(m ?? "This computer"))'
+MACHINE_NEW = ('.when(!collapsed, el => el.child(h_flex().flex_1().min_w(0).gap(6).items_center().child(div().truncate().child(m ?? "This computer"))'
+               '.when(connected, (c) => c.child(div().flex_none().child(String(mine.reduce((n, r) => n + this.sessionsOf(r.w).length, 0))))))')
+SIZE_OLD = ".on_size_change((_size, cx) => { if (this.activeAt >= 0) { this.scroll.scroll_to_item(this.activeAt); cx.notify(); } })"
+
+ROW_PATCHES = [
+    ("    const on = w.active;\n    const fromIndex",
+     "    const on = w.active;\n"
+     "    const bare = !on && !tree && this.sessionsOf(w).length === 0; // 세션이 없는 공간: 낮고 흐린 줄\n"
+     "    const fromIndex"),
+    ("      .h(rowHeight({ tree }))\n", "      .h(bare ? BARE_ROW_H : rowHeight({ tree }))\n"),
+    (CHIP_OLD, CHIP_NEW),
+    (NAME_OLD, NAME_OLD.replace("t.foreground", "bare ? t.dim : t.foreground")),
+    ("          .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1()),\n",
+     "          .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1())\n"
+     "          .when(!this.isOpen(w) && this.sessionsOf(w).length > 0, (el) => el.child(this.rollup(w, t))),\n"),
+    (MACHINE_OLD, MACHINE_NEW),
+    (SIZE_OLD, SIZE_OLD.replace("(_size, cx) => { ", "(size, cx) => { this.listH = Math.round(size.height / (Number(settings()?.zoom) || 1)); ")),
 ]
 
 DROP_BORDER = "      .when(this.dropOver === w.id, (el) => el.border(1.5).border_dashed().border_color(t.accent).bg(t.hover))\n"
@@ -623,12 +700,13 @@ DRAG_PATCHES = [
      "        .on_mouse_down_out((_e, cx) => { if (this.cancelDrag()) cx.notify(); })"),
 ]
 
-NEEDED = ("agents", "focused", "layout", "notify", "hc", "shared", "setShared", "machines")
+NEEDED = ("agents", "focused", "layout", "notify", "hc", "shared", "setShared", "machines", "settings")
 
 
 def build(src: str) -> str:
     """원본 spaces main.js → my-spaces main.js (트리 + 끌어 옮기기, 한 번에)."""
     src = apply_patches(src, TREE_PATCHES, BASE)
+    src = apply_patches(src, ROW_PATCHES, BASE)
     src = apply_patches(src, DRAG_PATCHES, BASE)
     return done_hold.apply(ensure_imports(src, NEEDED), BASE)
 

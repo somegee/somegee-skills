@@ -2,6 +2,7 @@
 - '공간이름 · 세션명' 대신 세션명만 보이게 한다.
 - working 인 줄 아래에 지금 하는 일(Claude 가 보낸 status.msg)을 작은 글씨로 보여 준다.
 - 줄을 우클릭하면 「끝남으로 표시」(읽지 않음으로 되돌리기, mark_done.py).
+- 줄마다 공간 색 칩·터미널 주소, 하루 넘게 쉰 세션은 흐리게, 칸 높이는 내용만큼만(row_info.py).
 
 기본 agents mod 는 읽기 전용(앱 시작 때 원본 복구)이라 my-agents 로 복제해 고치고,
 내 레이아웃이 my-agents 를 쓰게 바꾼다.
@@ -12,13 +13,16 @@
 설치할 때마다 원본 mods/agents/main.js 에서 다시 고쳐 덮어쓴다(patchlib). 기본 mod 가 업데이트돼
 고칠 문장을 못 찾으면 멈춘다 → 원본을 보고 PATCHES 를 맞춘다.
 """
+import json
 import os
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from install_title_sync import children_lists, ensure_own_layout, layout_path, load, save, target_layout  # noqa: E402
+from install_title_sync import app_exe, children_lists, ensure_own_layout, layout_path, load, save, target_layout  # noqa: E402
 import done_hold  # noqa: E402
 import mark_done  # noqa: E402
+import row_info  # noqa: E402
 from patchlib import apply_patches, desired_clone, mod_js, rebuild, register  # noqa: E402
 import addons  # noqa: E402
 from featurelib import Check, Plan, Want, run_cli  # noqa: E402
@@ -80,11 +84,12 @@ PATCHES = [
     ("    cx.timer.every(30000, (cx) => cx.notify());" + NL + "  }", POLL_METHOD),
     ("      const full = byPriority || isPinned;" + NL,
      "      const full = byPriority || isPinned;" + NL
-     + '      const doing = a.status === "working" ? this.msgs?.get(a.address) : null;' + NL),
+     + '      const doing = a.status === "working" ? this.msgs?.get(a.address) : null;' + NL
+     + "      const stale = isStale(a, when, now); // 하루 넘게 쉰 세션(row_info.py)" + NL),
     ("        .px(8)" + NL + "        .h(30)" + NL,
      "        .px(8)" + NL + "        .h(doing ? 44 : 30)" + NL),
     (".child(div().min_w(0).max_w(full && more ? 120 : 200).truncate().text_color(idle ? t.muted : t.foreground).child(name))",
-     ".child(v_flex().flex_1().min_w(0).child(div().min_w(0).truncate().text_color(idle ? t.muted : t.foreground).child(name))"
+     ".child(v_flex().flex_1().min_w(0).child(div().min_w(0).truncate().text_color(stale ? t.dim : idle ? t.muted : t.foreground).child(name))"
      ".when(Boolean(doing), (el) => el.child(div().min_w(0).truncate().text_size(11).text_color(t.dim).child(doing))))"),
     # Tower 지휘 세션은 숨긴 터미널이라 목록에 없다가, 「터미널」로 한 번 보면 창이 생겨 agents() 에 들어온다 → 늘 뺀다
     ("    list = list.filter((a) => a.pinned || !nested.has(a.address));" + NL,
@@ -134,9 +139,7 @@ def plan() -> Plan:
 
 
 def build(src: str) -> str:
-    src = apply_patches(src, PATCHES, BASE)
-    if "setShared" not in src.split('from "herdr";')[0]:
-        src = src.replace(', hc } from "herdr";', ', hc, setShared } from "herdr";', 1)
+    src = row_info.apply_agents(apply_patches(src, PATCHES, BASE), BASE)
     return done_hold.apply(mark_done.apply(src, BASE), BASE)
 
 
@@ -152,9 +155,35 @@ def install() -> None:
     print("적용 완료: 레이아웃", target, "/ agents → my-agents 연결", n, "곳", "(코드 고침)" if changed else "(코드 변경 없음)", *extra)
 
 
+RESIZE_TIMEOUT = 10  # 앱에 칸 크기 명령을 보내고 기다리는 시간(초)
+
+
+def clone_blocks(name: str, mod: str) -> list:
+    """레이아웃에서 이 mod 를 담은 칸 id 들."""
+    return [c["id"] for lst in children_lists(load(name)) for c in lst
+            if isinstance(c, dict) and (c.get("content") or {}).get("mod") == mod and c.get("id")]
+
+
+def unfit(blocks: list) -> bool:
+    """높이 맞춤(row_info)이 남긴 칸 높이(px)를 푼다 — 기본 agents 는 높이를 안 맞춰서 그대로 두면 굳은 채 남는다."""
+    ok = True
+    for block in blocks:
+        try:
+            r = subprocess.run([app_exe(), "do", "layout.resize", json.dumps({"id": block, "weight": 1})],
+                               capture_output=True, timeout=RESIZE_TIMEOUT)
+            ok = ok and r.returncode == 0
+        except (OSError, subprocess.SubprocessError, SystemExit):  # app_exe 는 못 찾으면 SystemExit
+            ok = False
+    return ok
+
+
 def remove() -> None:
     target = ensure_own_layout()
+    blocks = clone_blocks(target, CLONE)
     print("되돌림:", point_layout(target, CLONE, BASE), "곳 (레이아웃 " + target + ")")
+    # my-agents 가 내려간 뒤에 푼다(먼저 풀면 아직 도는 mod 가 다시 맞춘다)
+    if blocks and not unfit(blocks):
+        print("  ※ Agents 칸 높이를 못 풀었습니다(앱이 꺼져 있거나 그 레이아웃이 지금 화면이 아님) — 앱에서 Spaces·Agents 사이 선을 끌어 맞추세요.")
 
 
 if __name__ == "__main__":

@@ -49,6 +49,23 @@
 - 팝업은 정렬 메뉴처럼 이 mod 자신을 `props.agentMenu = {address, status, focused}` 로 다시 연다. 보고 있는 세션·끝남·작업 중이면 흐리게 막고 이유를 보인다(보고 있는 세션은 앱이 곧바로 봤음으로 되돌림).
 - 넓은 줄의 `.on_click(pane.focus)` 바로 뒤 `.when(Boolean(pic)` 문장을 짚어 우클릭을 단다 — 좁힌 줄·하위 에이전트 줄엔 안 넣는다.
 
+## 세션 줄 정보·Agents 칸 높이 (row-info, 0.22.0)
+
+- 무엇: 두 목록의 세션 줄에 터미널 주소(`t7`, 테두리 친 꼬리표 `addressTag` — 글자만 두면 옆의 지난 시간과 헷갈린다는 사용자 의견. 꼬리표 바탕·테두리·글자는 그 세션 상태 색 `t.working`·`t.done`·`t.blocked`·`t.idle` 을 옅게)·지난 시간, 하루 넘게 쉰 세션 흐리게 / my-agents 줄 아이콘을 공간 색 칩으로 / my-spaces 접힌 공간 줄에 세션 수·가장 급한 상태, 기기 줄에 세션 수, 세션 없는 공간 줄 낮추기 / my-agents 칸 높이를 내용만큼만.
+- 어디: 두 mod 가 같이 쓰는 도우미(`ROW_JS`)와 my-agents 쪽 패치는 `scripts/row_info.py`, my-spaces 쪽은 `install_spaces_tree.py` 의 `HELPERS`·`METHODS`(우리가 넣는 코드라 직접 고침)와 `ROW_PATCHES`(원본 공간 줄·기기 줄 문장). 순서는 my-agents `PATCHES → row_info.apply_agents → mark_done → done_hold` — mark_done 이 짚는 `.when(Boolean(pic), …` 문장은 그대로 둔다(칩은 `pic` 값만 바꿈).
+- **지난 시간은 한 값을 나눠 쓴다.** my-agents 는 예전부터 자기 localStorage(`changed`)에 상태가 바뀐 시각을 적어 왔다. 그 값을 `shared("agent.since")`(지금 목록에 있는 세션만, 바뀔 때만 씀)로 내놓고 my-spaces 가 읽는다 — 앱이 주는 `agents()[i].since` 를 따로 쓰면 같은 세션이 두 목록에서 다른 시간으로 보일 수 있다. my-agents 가 레이아웃에 없을 때만 `a.since`.
+- **색 칩**: `shared("space.colors")` 의 색 이름을 spaces mod 의 `MARK` 와 같은 표(`CHIP_MARK`)로 바꾼다. 목록에 프로그램이 둘 이상 섞여 있으면(`mixed`) 원래 프로그램 아이콘을 그대로 둔다.
+- **높이 맞춤**: `layout.resize {id, px}` 는 mod 가 실행 중에 불러도 된다(2026-12-12 앱 0.1.21 실측 — 레이아웃 파일은 안 바뀌고 `layouts/.state/<이름>.json` 의 클릭 값만 바뀜, 위 칸은 weight 라 나머지를 가져감). render 가 줄 높이 합(`contentHeight`, 숫자는 `FIT_H` — **그리는 높이를 바꾸면 여기도**)을 `this.fitWant` 에 적고, 400ms 타이머 `fitTick` 이 바뀐 때만 보낸다(render 안에서 명령을 보내지 않음). 자기 칸 id 는 레이아웃에서 `content.mod === "my-agents"` 인 칸.
+  - 한도: 두 목록 높이 합의 절반. mod 는 창·부모 칸 크기를 못 읽어서 my-spaces 가 자기 칸 높이를 `shared("spaces.height")` 로 내놓고(목록의 `on_size_change` + 머리줄 31, 500ms 타이머에서 2px 넘게 바뀐 때만), my-agents 는 자기 루트의 `on_size_change` 높이와 더한다. my-spaces 가 없으면 고정 한도(`FIT_FALLBACK_MAX`).
+  - 방금 바꾼 높이가 위 목록 값에 반영되기 전엔 합이 틀리다 → **합이 한 박자(타이머 한 번) 그대로일 때만** 움직인다. 이걸 빼면 한도에 걸린 상태에서 높이가 한두 번 출렁인다.
+  - 줄어드는 쪽은 2초(`FIT_SHRINK_TICKS`) 그대로일 때만 보낸다 — '하는 일' 글이 한 번 못 읽혀 줄이 44 → 30 → 44 로 바뀔 때 칸이 출렁이지 않게. 늘어나는 쪽은 바로.
+  - my-spaces 가 레이아웃에 없으면 `spaces.height` 를 쓰지 않는다(shared 값은 파일에 남아서 옛 높이로 한도를 잘못 잡는다).
+  - `on_size_change` 높이를 `settings().zoom` 으로 나누는 것은 앱 AGENTS.md 를 따른 것이고, 확대 배율 1.0 에서만 실측했다.
+  - 끄기: `shared("agents.fit") === false`(정렬 팝업의 「높이를 내용에 맞춤」) → `layout.resize {weight: 1}` 한 번. `--remove` 도 레이아웃을 기본 agents 로 돌린 **뒤에** 같은 명령으로 푼다(먼저 풀면 아직 도는 mod 가 다시 맞춘다. 앱이 꺼져 있으면 못 풀어 안내만).
+  - 사람이 두 목록 사이 선을 끌어 바꾸면 내용 높이가 다시 바뀔 때까지는 그대로 둔다.
+- '세션 없는 공간' = Claude 같은 **에이전트 세션**이 0개인 공간(셸 탭만 있어도 해당). 선택된 공간과 워크트리 줄은 낮추지 않는다. 빈 공간 줄(`keptRow`)도 같은 높이.
+- 시험: `tests/test_row_info.py`(패치 걸림·도우미 동작은 node 로). 실제 원본으로는 `HERDR_MOD_SRC` 폴더에 `agents.js`·`spaces.js` 를 두고 돌린다. 접힌 공간 표시·높이 맞춤이 화면에서 맞는지는 사람이 눌러 본다.
+
 ## 지금 하는 일(status.msg) 나눠 쓰기
 
 my-agents 가 3초마다 `hc get` 으로 읽어 `shared("agent.msgs")` 로 내놓고, my-spaces 는 레이아웃에 my-agents 가 있으면 그걸 읽는다(없을 때만 직접 읽음) — 같은 조회를 두 번 돌리지 않게.
