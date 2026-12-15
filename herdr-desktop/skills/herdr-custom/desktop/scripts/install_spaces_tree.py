@@ -42,6 +42,7 @@ import addons  # noqa: E402
 from featurelib import Plan, run_cli  # noqa: E402
 import done_hold  # noqa: E402
 import row_info  # noqa: E402
+import sidebar_switch  # noqa: E402
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
@@ -708,7 +709,8 @@ def build(src: str) -> str:
     src = apply_patches(src, TREE_PATCHES, BASE)
     src = apply_patches(src, ROW_PATCHES, BASE)
     src = apply_patches(src, DRAG_PATCHES, BASE)
-    return done_hold.apply(ensure_imports(src, NEEDED), BASE)
+    src = done_hold.apply(ensure_imports(src, NEEDED), BASE)
+    return sidebar_switch.apply_spaces(src, BASE)  # 세 칸 스위치·세션 줄 카드(sidebar_switch.py)
 
 
 register(BASE, CLONE, build)

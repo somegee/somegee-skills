@@ -1,0 +1,20 @@
+{
+  "place": "none",
+  "palette": [
+    {
+      "title": "사이드바: 공간",
+      "command": "sidebar-switch.spaces",
+      "words": "sidebar spaces"
+    },
+    {
+      "title": "사이드바: 상태",
+      "command": "sidebar-switch.status",
+      "words": "sidebar status agents"
+    },
+    {
+      "title": "사이드바: 최근",
+      "command": "sidebar-switch.recent",
+      "words": "sidebar recent"
+    }
+  ]
+}

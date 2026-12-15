@@ -53,8 +53,8 @@ FEATURES = [
             "Claude 탭에서 /rename 테스트 → 2초쯤 뒤 상단 탭 이름이 '테스트'"),
     Feature("image-paste", "install_image_paste", "Ctrl+Shift+V 로 클립보드 그림 붙여넣기",
             "Win+Shift+S 로 캡처 → Claude 창에서 Ctrl+Shift+V → 그림 한 장", takes_key=True),
-    Feature("my-agents", "install_agents_name_only", "좌하단 Agents: 세션명만 + 지금 하는 일 + 우클릭 「끝남으로 표시」 + 공간 색 칩·터미널 주소 + 칸 높이는 내용만큼",
-            "Claude 가 일하는 중일 때 좌하단 Agents 에 세션명 + 아래 작은 글씨로 하는 일 / 쉬는 중 줄 우클릭 → 「끝남으로 표시」 → 끝남(채운 점)으로 바뀜 / 줄 왼쪽에 공간 색 칩, 오른쪽에 주소(t7)·지난 시간 / 세션이 적으면 Agents 칸이 줄고 Spaces 가 넓어짐(Agents 머리 시계 아이콘 → 「높이를 내용에 맞춤」으로 끔)"),
+    Feature("my-agents", "install_agents_name_only", "사이드바 세 칸 스위치(공간·상태·최근, Spaces·Agents 를 한 칸으로) + Agents: 세션명만 + 지금 하는 일 + 우클릭 「끝남으로 표시」 + 공간 색 칩·터미널 주소 + 줄에 마우스를 올리면 오른쪽 카드",
+            "사이드바 위 공간·상태·최근을 누르면 알약이 미끄러지며 목록이 바뀜 / 최근 칸은 보는 동안 눌러도 순서 그대로, 다른 칸 갔다 오면 갱신 / 전체·이 PC·서버·「일하는 것만」으로 거르기 / 세션 줄에 마우스를 0.5초 → 사이드바 오른쪽에 카드 / Claude 가 일하는 중일 때 상태 칸에 세션명 + 아래 작은 글씨로 하는 일 / 쉬는 중 줄 우클릭 → 「끝남으로 표시」 → 끝남(채운 점)으로 바뀜 / 줄 왼쪽에 공간 색 칩, 오른쪽에 주소(t7)·지난 시간 / 세션이 적으면 Agents 칸이 줄고 Spaces 가 넓어짐(Agents 머리 시계 아이콘 → 「높이를 내용에 맞춤」으로 끔)"),
     Feature("tower", "install_tower", "우상단 Tower: 한곳에서 지시하면 지휘 세션이 Claude 세션들에 나눠 보내고, 칸반 현황판으로 보기(맡긴 일이 끝나면 자동 보고)",
             "우상단 Tower → 팝업 왼쪽에 상태별 레인(대기·작업 중·확인 필요·끝남)과 세션 카드 / 오른쪽 입력창에 지시 → 지휘 세션이 맞는 세션을 골라 보내고 채팅에 보낸 줄 / 그 세션이 끝나면 채팅에 보고"),
     Feature("resume-all", "install_resume_all", "우상단 Resume: 재부팅 뒤 셸만 남은 Claude 세션 골라서 일괄 이어하기",
@@ -87,7 +87,7 @@ GROUPS = [
     ("키·설정", ("image-paste", "newtab-key", "nav-history", "app-settings")),
 ]
 SHORT = {
-    "my-tabs": "상단 탭 바", "my-spaces": "좌상단 Spaces 펼치기", "my-agents": "좌하단 Agents 목록",
+    "my-tabs": "상단 탭 바", "my-spaces": "좌상단 Spaces 펼치기", "my-agents": "사이드바 세 칸 스위치·Agents",
     "title-sync": "/rename → 탭 이름", "resume-all": "Resume 버튼: 세션 이어하기", "claude-notes": "Notes 버튼: 노트 패널", "claude-branch": "Branch 버튼: 세션 갈래", "tower": "Tower 버튼: 지휘·현황판",
     "image-paste": "Ctrl+Shift+V 그림 붙여넣기", "newtab-key": "Ctrl+N 새 터미널 탭", "nav-history": "마우스 뒤로·앞으로 세션 이동",
     "app-settings": "어두운 화면·통계 끔",
@@ -96,7 +96,7 @@ SHORT = {
 BLURB = {
     "title-sync": "/rename 하거나 Claude 가 제목을 지으면 상단 탭 이름이 따라 바뀝니다.",
     "image-paste": "Ctrl+Shift+V 로 클립보드 그림을 Claude 에 붙여넣습니다.",
-    "my-agents": "좌하단 Agents 목록에 세션 이름·하는 일·공간 색 칩·주소가 보이고, 칸 높이가 내용만큼만 차며, 우클릭으로 '끝남' 표시를 할 수 있습니다.",
+    "my-agents": "사이드바 위 공간·상태·최근 스위치로 Spaces·Agents 를 한 칸에서 바꿔 보고, 세션 이름·하는 일·공간 색 칩·주소와 마우스를 올리면 뜨는 카드, 우클릭 '끝남' 표시를 씁니다.",
     "tower": "우상단 Tower 에서 한곳에 지시하면 여러 Claude 세션에 나눠 보내고 칸반 현황판으로 보여 줍니다.",
     "resume-all": "재부팅 뒤 셸만 남은 Claude 세션들을 우상단 Resume 으로 한 번에 이어합니다.",
     "claude-notes": "우상단 Notes 로 보고 있는 Claude 세션의 notes 를 오른쪽 패널에서 봅니다.",

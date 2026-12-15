@@ -1,0 +1,82 @@
+"""사이드바 세 칸 스위치(sidebar_switch.py) — 레이아웃 넣고 빼기, 다시 넣어도 그대로, 패치 문장 점검.
+
+  python -m pytest herdr-desktop/skills/herdr-custom/desktop/tests/test_sidebar_switch.py
+"""
+import copy
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts"))
+import sidebar_switch as ss  # noqa: E402
+
+
+def block(i, mod, **extra):
+    return {"id": i, "type": "block", "content": {"mod": mod}, **extra}
+
+
+SIDEBAR = {"id": "root", "type": "row", "children": [
+    {"id": "sidebar", "type": "column", "children": [
+        block("brand", "workspace-chrome", size={"px": 46}),
+        {"id": "sidebar-lists", "type": "column", "children": [
+            block("spaces", "my-spaces", size={"weight": 1}, min=90),
+            block("agents", "my-agents", size={"px": 240}, min=90),
+        ]},
+        block("footer", "workspace-chrome", size={"px": 69}),
+    ]},
+    block("main", "pane"),
+]}
+
+
+def lists(layout):
+    return layout["children"][0]["children"][1]["children"]
+
+
+def test_place_makes_switch_then_stack():
+    before = copy.deepcopy(SIDEBAR)
+    new = ss.placed(SIDEBAR)
+    assert SIDEBAR == before  # 원래 것은 안 바꾼다
+    assert ss.layout_ok(new) and not ss.layout_ok(SIDEBAR)
+    switch, stack = lists(new)
+    assert switch == {"id": ss.BLOCK_ID, "type": "block", "content": {"mod": ss.MOD}, "size": {"px": ss.SWITCH_PX}}
+    assert stack["type"] == "stack" and stack["id"] == ss.STACK_ID and stack["active"] == "spaces"
+    assert [k["id"] for k in stack["children"]] == ["spaces", "agents"]
+    assert all(k["size"] == {"weight": 1} for k in stack["children"])  # 높이 맞춤이 남긴 px 는 풀린다
+    assert stack["children"][0]["min"] == 90  # 다른 항목은 그대로
+
+
+def test_place_is_idempotent_and_remove_restores_two_panels():
+    new = ss.placed(SIDEBAR)
+    assert ss.placed(new) == new
+    back = ss.removed(new)
+    assert not ss.layout_ok(back)
+    assert [(c["id"], c["size"]) for c in lists(back)] == [("spaces", {"weight": 1}), ("agents", {"weight": 1})]
+    assert ss.removed(SIDEBAR) == SIDEBAR  # 스위치가 없으면 그대로
+
+
+def test_base_mods_count_too():
+    plain = copy.deepcopy(SIDEBAR)
+    lists(plain)[0]["content"]["mod"] = "spaces"
+    lists(plain)[1]["content"]["mod"] = "agents"
+    assert ss.layout_ok(ss.placed(plain))
+
+
+def test_no_pair_leaves_layout_alone():
+    lone = {"id": "root", "type": "column", "children": [block("spaces", "my-spaces")]}
+    assert ss.placed(lone) == lone
+
+
+def test_duplicate_switch_is_not_ok_and_gets_fixed():
+    new = ss.placed(SIDEBAR)
+    twice = copy.deepcopy(new)
+    twice["children"].append(block("extra", ss.MOD))
+    assert not ss.layout_ok(twice)
+    assert ss.layout_ok(ss.placed(twice))
+
+
+def test_patches_are_unique_targets_and_card_shared():
+    for old, new in ss.AGENTS_PATCHES + ss.SPACES_PATCHES:
+        assert old and old != new
+    assert sum(ss.CARD_JS in new for _o, new in ss.AGENTS_PATCHES) == 1
+    assert sum(ss.CARD_JS in new for _o, new in ss.SPACES_PATCHES) == 1
+    assert "withCard(" in ss.CARD_JS and 'anchor("left_center")' in ss.CARD_JS

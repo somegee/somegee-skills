@@ -66,6 +66,16 @@
 - '세션 없는 공간' = Claude 같은 **에이전트 세션**이 0개인 공간(셸 탭만 있어도 해당). 선택된 공간과 워크트리 줄은 낮추지 않는다. 빈 공간 줄(`keptRow`)도 같은 높이.
 - 시험: `tests/test_row_info.py`(패치 걸림·도우미 동작은 node 로). 실제 원본으로는 `HERDR_MOD_SRC` 폴더에 `agents.js`·`spaces.js` 를 두고 돌린다. 접힌 공간 표시·높이 맞춤이 화면에서 맞는지는 사람이 눌러 본다.
 
+## 사이드바 세 칸 스위치 (sidebar-switch, 0.23.0)
+
+- my-agents 기능의 일부(기능 고르기 묶음이 4칸씩 차 있어 따로 두지 않음). 원천 `scripts/sidebar_switch.py` + mod `assets/sidebar-switch/`.
+- 레이아웃: Spaces·Agents 칸을 `[sidebar-switch 칸 76px] + [stack sidebar-stack: my-spaces | my-agents]` 로 바꾼다(`placed`/`removed` 순수 함수, my-agents `--remove` 가 되돌림). stack 안 칸은 weight 1 — 높이 맞춤(row-info fitTick)은 스위치가 있으면 쉰다.
+- 스위치 mod: 누르면 `setShared("sidebar.view")` + `run("layout.select", {stack, child})`. 거르기는 `sidebar.machine`(all·local·기기 이름)·`sidebar.busy`. 키는 안 걸었다(Ctrl+1/2/3 은 tab.select) — 팔레트 「사이드바: 공간/상태/최근」 = `sidebar-switch.<칸>` 명령.
+- 알약 움직임: 앱 `.spring("left", {response: 363, damping: 0.58})` — designbookmark Segmented control 스프링(stiffness 300, damping 20)을 응답 주기 2π/√k·감쇠비 c/(2√k)로 옮긴 값. 확인 필요 숫자는 `.loop("opacity")`(타이머 안 씀).
+- my-agents/my-spaces 패치는 **늘 넣고** 런타임에 `switchOn()`(레이아웃에 `"sidebar-switch"` 글자가 있나)으로 가른다 — 스위치가 없으면 예전과 똑같다. 늘 켜지는 고침: 프로그램이 섞여도 공간 칩(예전엔 Claude+Codex 가 섞이면 칩 대신 아이콘이라 공간이 안 보였다), 원격 기기 글자 → server 아이콘.
+- 최근 칸: my-agents 가 `focused().agent` 가 바뀔 때 localStorage `seenAt` 에 시각을 적는다. **최근 칸에 들어올 때만 순서를 정하고**(`recentOrder`), 보는 동안 눌러도 안 바뀐다(사용자 요청 12-16 — 누를 때마다 위로 튀어 불편). 새 세션은 맨 위.
+- 툴팁: `HoverCard.new(id).trigger(줄).content(카드).anchor("left_center")` — 사이드바 오른쪽에 뜬다(12-16 실측). 카드 notes 진행은 `~/.claude/notes-data`(tower_cli.notes_progress 와 같은 규칙), 컨텍스트는 `~/.claude/tower-data/ctx/<세션>.json`(Tower 상태줄 기록 — Tower 가 없으면 줄이 빠짐). 이 PC Claude 세션만, 10초 캐시, 줄에 마우스가 들어올 때 읽는다.
+
 ## 지금 하는 일(status.msg) 나눠 쓰기
 
 my-agents 가 3초마다 `hc get` 으로 읽어 `shared("agent.msgs")` 로 내놓고, my-spaces 는 레이아웃에 my-agents 가 있으면 그걸 읽는다(없을 때만 직접 읽음) — 같은 조회를 두 번 돌리지 않게.

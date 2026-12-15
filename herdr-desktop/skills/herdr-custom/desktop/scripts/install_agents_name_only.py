@@ -3,6 +3,8 @@
 - working 인 줄 아래에 지금 하는 일(Claude 가 보낸 status.msg)을 작은 글씨로 보여 준다.
 - 줄을 우클릭하면 「끝남으로 표시」(읽지 않음으로 되돌리기, mark_done.py).
 - 줄마다 공간 색 칩·터미널 주소, 하루 넘게 쉰 세션은 흐리게, 칸 높이는 내용만큼만(row_info.py).
+- 사이드바 세 칸 스위치(공간·상태·최근): Spaces·Agents 를 한 칸(stack)으로 합치고 위에 스위치 mod(sidebar_switch.py, 0.23.0).
+  --remove 하면 스위치 칸을 빼고 Spaces·Agents 를 다시 위아래 두 칸으로.
 
 기본 agents mod 는 읽기 전용(앱 시작 때 원본 복구)이라 my-agents 로 복제해 고치고,
 내 레이아웃이 my-agents 를 쓰게 바꾼다.
@@ -19,10 +21,12 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from install_title_sync import app_exe, children_lists, ensure_own_layout, layout_path, load, save, target_layout  # noqa: E402
+from install_title_sync import APP_HOME, app_exe, asset_wants, children_lists, copy_assets, ensure_own_layout, layout_path, load, save, target_layout  # noqa: E402
+import shutil  # noqa: E402
 import done_hold  # noqa: E402
 import mark_done  # noqa: E402
 import row_info  # noqa: E402
+import sidebar_switch  # noqa: E402
 from patchlib import apply_patches, desired_clone, mod_js, rebuild, register  # noqa: E402
 import addons  # noqa: E402
 from featurelib import Check, Plan, Want, run_cli  # noqa: E402
@@ -134,13 +138,40 @@ def clone_plan(feature: str, base: str, clone: str, build) -> Plan:
                 present=os.path.exists(mod_js(clone)) and pointed.ok)
 
 
+SWITCH_FILES = ("main.js", "mod.json")
+SWITCH_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", sidebar_switch.MOD)
+SWITCH_DIR = os.path.join(APP_HOME, "mods", sidebar_switch.MOD)
+
+
+def switch_check(target: str) -> Check:
+    if not os.path.exists(layout_path(target)):
+        return Check("레이아웃 %s 없음" % target, False, "레이아웃 %s 만들고 세 칸 스위치 넣기" % target)
+    return Check("레이아웃 %s 에 세 칸 스위치 없음" % target, sidebar_switch.layout_ok(load(target)),
+                 "레이아웃 %s: Spaces·Agents 를 한 칸(stack)으로 + 위에 세 칸 스위치(%dpx)" % (target, sidebar_switch.SWITCH_PX))
+
+
 def plan() -> Plan:
-    return clone_plan(FEATURE, BASE, CLONE, build)
+    base = clone_plan(FEATURE, BASE, CLONE, build)
+    if base.error:
+        return base
+    return Plan(FEATURE, files=base.files + asset_wants(SWITCH_SRC, SWITCH_DIR, SWITCH_FILES),
+                checks=base.checks + (switch_check(target_layout()),), present=base.present)
+
+
+def place_switch(target: str) -> None:
+    layout = load(target)
+    new = sidebar_switch.placed(layout)
+    if new == layout and not sidebar_switch.layout_ok(layout):
+        print("  ※ 레이아웃 %s 에서 Spaces·Agents 칸을 나란히 못 찾아 세 칸 스위치를 못 넣음" % target)
+    elif new != layout:
+        save(target, new)
+        print("레이아웃 %s: Spaces·Agents → 세 칸 스위치 + 한 칸" % target)
 
 
 def build(src: str) -> str:
     src = row_info.apply_agents(apply_patches(src, PATCHES, BASE), BASE)
-    return done_hold.apply(mark_done.apply(src, BASE), BASE)
+    src = done_hold.apply(mark_done.apply(src, BASE), BASE)
+    return sidebar_switch.apply_agents(src, BASE)
 
 
 register(BASE, CLONE, build)
@@ -150,6 +181,8 @@ def install() -> None:
     target = ensure_own_layout()
     changed = rebuild(BASE, CLONE, build)
     n = point_layout(target, BASE, CLONE)
+    copy_assets(SWITCH_SRC, SWITCH_DIR, SWITCH_FILES)
+    place_switch(target)
     note = addons.summary(CLONE)
     extra = ["/", note] if note else []
     print("적용 완료: 레이아웃", target, "/ agents → my-agents 연결", n, "곳", "(코드 고침)" if changed else "(코드 변경 없음)", *extra)
@@ -179,6 +212,13 @@ def unfit(blocks: list) -> bool:
 
 def remove() -> None:
     target = ensure_own_layout()
+    layout = load(target)
+    unswitched = sidebar_switch.removed(layout)
+    if unswitched != layout:
+        save(target, unswitched)
+        print("레이아웃 %s: 세 칸 스위치 뺌(Spaces·Agents 다시 두 칸)" % target)
+    if os.path.exists(SWITCH_DIR):
+        shutil.rmtree(SWITCH_DIR, ignore_errors=True)
     blocks = clone_blocks(target, CLONE)
     print("되돌림:", point_layout(target, CLONE, BASE), "곳 (레이아웃 " + target + ")")
     # my-agents 가 내려간 뒤에 푼다(먼저 풀면 아직 도는 mod 가 다시 맞춘다)
