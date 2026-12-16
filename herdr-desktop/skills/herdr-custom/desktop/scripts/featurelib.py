@@ -68,6 +68,9 @@ class Plan:
     error: str = ""
     error_state: str = ERROR
     note: str = ""  # 최신일 때 상태 줄 괄호에 보일 말(적용할 일이 아님 — 예: nav-history '아직 안 켬')
+    # True 면 설치 기록 없이 플러그인판과 다른 파일을 '낡음' 대신 '손으로 고친 흔적'으로 본다 — 새 기능인데
+    # 같은 이름 폴더가 이미 있으면(사용자가 손으로 만든 시험판) 말없이 덮지 않게(my-files, 0.24.0)
+    unrecorded_is_hand: bool = False
 
 
 @dataclass(frozen=True)
@@ -189,10 +192,14 @@ def evaluate(plan: Plan) -> Status:
     manifest = load_manifest()
     files = tuple((rel(w.path), file_state(w, manifest)) for w in plan.files)
     checks = tuple((c.label, c.ok) for c in plan.checks)
+    unrecorded = [os.path.basename(p) for p, s in files if s == "unrecorded"] if plan.unrecorded_is_hand else []
+    if unrecorded:
+        files = tuple((p, "hand-edited" if s == "unrecorded" else s) for p, s in files)
     # 손으로 고친 흔적을 '없음'보다 먼저 본다 — --remove 로 레이아웃만 되돌린 복제본을 고쳐 시험 중일 수 있다
     hand = [os.path.basename(p) for p, s in files if s == "hand-edited"]
     if hand:
-        return Status(plan.feature, HAND, "플러그인판·지난 설치와 다름: " + ", ".join(hand), files, checks)
+        why = "설치 기록 없이 있음(손으로 만든 시험판?): " if unrecorded else "플러그인판·지난 설치와 다름: "
+        return Status(plan.feature, HAND, why + ", ".join(hand), files, checks)
     if not plan.present:
         return Status(plan.feature, MISSING, "", files, checks)
     parts = []

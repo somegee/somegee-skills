@@ -151,6 +151,20 @@ Ctrl+N 을 mod(`ccd-key.new`)가 받아 `tab.new {argv: claude --dangerously-ski
 - 카드 끌어 놓기는 안 만든다(gpui 에 요소 끌기·놓기가 없음 — 파일 끌기·탭 끌기만) → 카드 위 `@ 대상` 버튼. 카드가 레인을 옮겨 가는 움직임도 없다(gpui 움직임은 opacity·width·height·left·top 뿐).
 - `*.bat` 의 되돌리기는 `setup.py --remove` 를 따르므로 따로 고칠 것 없음. 제거해도 `~/.claude/tower-data` 는 남긴다(대화·개인 규칙).
 
+## 오른쪽 Files 확장 (my-files, 0.24.0)
+
+- 왜: 원격 기기(맥미니 등) 탭에서 에이전트가 만든 HTML·그림·PDF 를 PC 에서 볼 길이 없었다 — 원본 files 는 클릭하면 글자 미리보기(readTextFile)뿐. 사용자 PC(Windows 앱)에서 손으로 만든 시험판(2026-12-16, 사용자 확인 끝)을 patchlib 방식으로 옮겼다.
+- 구성: 원본 `mods/files/main.js` + `PATCHES`(원본 문장을 짚는 곳, 10개) + 끼워 넣는 코드 `assets/my-files/helpers.js`(맨 위 함수 — `const key = …` 줄 앞)·`methods.js`(클래스 메서드 — `toggle` 앞). 우리 코드는 이름 앞에 `mf`/`MF_` 를 붙였다(원본의 안 보이는 함수와 겹치지 않게). 아이콘·mod.json 은 `mod.clone` 이 복사하고 `rename_self` 가 `mods/files/` → `mods/my-files/` 로 바꾼다.
+- 레이아웃: 오른쪽 패널 stack `panel-body` 안 Files 칸의 `content.mod` 만 바꾼다. **칸 id 는 `files` 그대로** → my-tabs 의 `panelButton("files", …)`·공간별 패널 기억(syncPanel)·nav-history 기록이 그대로 그 칸을 가리킨다. stack 이 없거나 Files 칸이 1개가 아니면 복제 전에 멈춘다. `--remove` 는 칸만 `files` 로(폴더·받은 기록은 남김).
+- **시험판과 충돌**: 새 기능이라 설치 기록 없는 `mods/my-files/main.js` 는 사람이 만든 것이다 → `Plan(unrecorded_is_hand=True)`(featurelib, 0.24.0)로 '낡음(설치 기록 없음)' 대신 `손으로 고친 흔적(설치 기록 없이 있음)` 으로 멈춘다. `--force` 면 백업 후 덮는다. 다른 기능은 이 표시를 안 켠다(0.7.x 이전 설치분이 기록 없이 남아 있어서).
+- 경로 이동: 원본 `location()` 을 `baseLocation()` 으로 바꾸고 helpers 의 새 `location()` 이 `mfJump`(옮긴 폴더 + 옮길 때의 기준 위치)를 덮는다. 기준 위치(탭·기기)가 바뀌면 저절로 풀린다. 경로 찾기는 그 기기에서 `sh`(`~` 펼침) / 이 PC 가 Windows 면 PowerShell.
+- 받기: `mfCheckUnix` 가 기기마다 `uname` 을 한 번 보고 Darwin·Linux 만 받는다(연결 실패는 기억 안 함). `mfRemoteStats` 는 여러 파일을 `sh -c MF_STAT_SH` 한 번으로(`stat -f "%z %m"` / `stat -c "%s %Y"`, 없는 파일 `x x`). 받기는 `hc exec --on <기기> -- base64 -i <경로>` — Windows 는 PowerShell(`Get-Command hc`, 없으면 `%LOCALAPPDATA%\Programs\herdr-core\hc.exe`)이 디코드해 `WriteAllBytes`, mac·Linux 는 임시 파일에 받은 뒤 `base64 -D`(Darwin)/`-d` — **받다가 실패하면 원래 파일을 안 건드린다**(시험판은 파이프라 빈 파일이 될 수 있었음). 원격 `base64 -i`: mac 은 입력 파일, GNU 는 `--ignore-garbage`(디코드에만 쓰임), uutils 0.10(우분투 26.04 서버)도 됨 — 서버에서 왕복 일치 확인(2026-12-16). 20MB(`MF_WARN_BYTES`) 넘으면 알림, 100MB(`MF_MAX_BYTES`) 넘으면 안 받음(base64 를 통째로 메모리에).
+- 저장 창: Windows `-STA` PowerShell `SaveFileDialog`(화면 밖 1px TopMost 폼을 owner 로 — 창이 앞에 뜨게), mac `osascript choose file name`. **시험판의 mac 분기는 `prompt \"Save as\"` 따옴표가 sh 에서 풀려 osascript 인자가 쪼개졌다** — JS 문자열에서 `\\"` 로 고쳤고 `test_save_script_quotes_osascript_and_suggests_free_name` 이 지킨다. 같은 이름이면 `이름 (1).확장자`.
+- 다시 누름: 원격이 안 바뀌었으면 연다. 바뀌었으면 **받기만 하고 안 연다**(사용자 요청 — 열어 둔 브라우저에서 F5). 우클릭 「열기」(force)는 받은 뒤 연다. "받는 중…" 은 실제로 받을 때만(stat 확인 때는 안 띄움 — 사용자 지적).
+- 따라가기: `cx.timer.every(MF_FOLLOW_MS)` → `mfFollowTick`. 패널 사본이 여럿이어도 같은 VM 이라 `globalThis[Symbol.for("my-files.follow")]` 로 한 번만. `checking()`(이름 import 안 함 — `herdrApi.checking`, 0.1.15 에서도 mod 가 뜨게) 중엔 타이머를 안 건다. follow=false·7일(`MF_FOLLOW_DAYS`) 넘게 안 바뀐 것·로컬 파일이 지워진 것·이 PC 파일은 건너뛴다.
+- 클릭 동작: 이 PC 파일 클릭 = 기본 프로그램(Windows `explorer.exe`, mac `open`, Linux `xdg-open`). `shared("my-files.clickPreview") === true` 면 원본처럼 글자 미리보기(우클릭 메뉴 「클릭하면 미리보기로」).
+- 시험: `tests/test_my_files.py` — 원본이 서버에 없어 `FAKE_FILES` 는 시험판 diff 의 앞뒤 문장으로 만든 가짜다. 패치 걸림·`node --check`·설치/멱등/되돌리기/시험판 멈춤·셸 조각(stat·경로 찾기·저장 창 따옴표·받기 왕복)·받기·열기·따라가기 흐름(가짜 exec 위 node). **진짜 원본으로는 PC 에서 `HERDR_MOD_SRC=<앱 mods 폴더>` 를 주고 돌린다** — 못 찾는 문장이 있으면 `고칠 문장 못 찾음` 으로 멈춘다. 화면(입력 칸·메뉴 줄 모양)·Windows 저장 창·mac 앱은 사람이 눌러 본다.
+
 ## 마우스 뒤로·앞으로 (nav-history, 0.19.0 → 0.21.0)
 
 - **원본을 그대로 가져온다.** `dawidope/herdr-nav-history` 0.2.0(MIT) commit `94615d564c84f032a214ee46fadbd7aa306e4670`(2026-12-03). `assets/nav-history/` 의 `main.js`·`history.js`·`mod.json`·`LICENSE`·`keys.json`·`keys.macos.json` 는 원본과 바이트까지 같다(git blob 해시로 확인). 해시는 `UPSTREAM.json`, 테스트 `test_nav_history.py` 가 지킨다 — 고치려면 원본에 올리거나 이 파일을 새 commit 으로 바꾼다(그 전에 새 코드 검토). 원본 시험(`tests/nav_history_upstream.test.mjs`, 15개)은 import 경로만 바꿔 같이 돈다. eol 은 `.gitattributes` 로 LF 고정.

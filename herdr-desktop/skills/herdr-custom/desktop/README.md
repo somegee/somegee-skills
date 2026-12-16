@@ -18,6 +18,7 @@ herdr 데스크톱 앱(herdr-app)에 아래 기능들을 깔아 주는 묶음입
 | 11 | **우상단 `Branch` — 보고 있는 Claude 세션을 새 탭에 갈래로** — claude 안 `/branch` 는 지금 창이 새 갈래로 넘어가서, 원래 세션을 계속 쓰려면 다른 터미널을 열어 `--resume` 해야 했습니다. Files 왼쪽 `Branch` 를 누르면 지금 탭은 원래 세션 그대로 두고, 바로 오른쪽 새 탭에서 `claude --resume <id> --fork-session`(지금까지 대화를 복사한 새 세션)을 엽니다. 갈래 이름은 `<원래 이름>_br`(이미 있으면 `_br2` …)로 붙어 탭과 `/resume` 목록에서 구분됩니다. 지금 claude 를 켤 때 쓴 권한·모델 옵션(`--dangerously-skip-permissions`·`--permission-mode`·`--model` 등)을 그대로 붙입니다. Claude 가 일하는 중에도 됩니다. `+` 메뉴로 연 Claude 탭이든, 셸 탭에서 `claude` 를 쳐서 켠 탭이든 됩니다(0.17.1). 이 PC 탭만 | 우상단 |
 | 12 | **우상단 `Tower` — 한곳에서 지시하고 칸반 현황판으로 보기** — 세션마다 탭을 돌아다니며 일을 시키지 않아도 됩니다. `Tower` 를 누르면 큰 팝업이 뜨고, 왼쪽 칸반(대기·작업 중·확인 필요·끝남)에 모든 기기의 Claude 세션이 카드로 보입니다. 오른쪽에 할 일을 적으면 숨긴 지휘 세션(claude)이 맞는 세션을 골라 보내고, 그 세션이 끝나면 채팅에 결과를 보고합니다. 대상은 카드의 `@ 대상` 으로 직접 정할 수도 있습니다. 지휘 세션은 지시·보고만 하고 파일을 고치지 않으며, 권한 질문은 대신 승인하지 않습니다 | 우상단 + 팝업 |
 | 13 | **마우스 뒤로·앞으로 버튼으로 방금 보던 세션으로 이동** — 슬랙처럼 마우스 옆 버튼(뒤로)을 누르면 직전에 보던 세션·탭·공간(과 오른쪽 Files·Changes 패널)으로, 앞으로 버튼은 되돌아갑니다. 맨 위 띠(시스템 제목 표시줄 자리) 왼쪽의 ← → 아이콘도 같은 일을 하고, 띠 오른쪽에 최소화·최대화·닫기가 있습니다(띠 빈 곳을 끌면 창이 움직임). 서버 탭도 같습니다. 키는 걸지 않습니다(Alt+Shift 등이 안 먹어서 뺌). 원본 [dawidope/herdr-nav-history](https://github.com/dawidope/herdr-nav-history) 0.2.0(MIT)을 그대로 가져온 것이고, 앱 0.1.16 이상이 필요합니다. 창 버튼이 두 벌 안 되게 5번 `my-tabs` 가 탭 줄 창 버튼을 끕니다. 깔고 나서 **← → 아이콘을 처음 누르면 켜집니다**(알림 'Nav history on' — 명령 팔레트 `Nav history: start` 와 같음, 그 뒤로는 앱을 켤 때마다 저절로 켜짐). 켜졌는지는 `python setup.py` 상태 줄 괄호(켜짐·아직 안 켬·꺼 둠) | 맨 위 띠·마우스 |
+| 14 | **오른쪽 Files 패널 확장(`my-files`) — 원격 기기 파일 받기·열기·자동 따라가기** — 맥미니 같은 원격 탭에서 에이전트가 만든 HTML·그림·PDF 를 이 PC 에서 봅니다. Files 위 입력 칸에 경로를 넣고 Enter 면 그 폴더로(파일이면 바로 받기·열기, 제목 옆 `⟲ 탭 폴더`로 돌아감). 이 PC 파일을 누르면 기본 프로그램으로 열립니다(글자 미리보기는 우클릭). 원격 파일을 처음 누르면 저장 창(처음엔 Downloads)이 뜨고 받은 뒤 다시 누르면 열립니다. 원격 원본이 바뀌면 3초 안에 같은 자리에 다시 받고 '바뀐 파일을 받았습니다' 알림만 띄웁니다(열어 둔 브라우저에서 F5). 우클릭: 받기·다른 위치로 받기·폴더에서 보기·따라가기 끄기·글자 미리보기·전체 경로 복사. 받기는 herdr 연결(`hc exec`)만 쓰고, mac·Linux 원격만 됩니다(100MB 넘는 파일은 안 받음) | 오른쪽 Files |
 
 4·5·7번(좌하단 Agents·상단 탭·좌상단 Spaces)에서 **'끝남' 세션은 눌러 봐도 끝남(채운 점)으로 남고, 다른 세션을 누를 때 '쉬는 중'(빈 동그라미)으로 바뀝니다**(앱 기본은 누르는 순간 바뀜 — 표시만 늦춤). 13번(마우스 뒤로·앞으로)으로 옮겨도 같고, 서버 탭도 같습니다.
 
@@ -38,7 +39,7 @@ herdr 데스크톱 앱(herdr-app)에 아래 기능들을 깔아 주는 묶음입
 
 여러 번 실행해도 결과는 같습니다(최신이면 `변경 없음`, 파일 시각도 그대로).
 
-- 기능 이름: `title-sync`(1·2) · `image-paste`(3) · `my-agents`(4) · `my-tabs`(5) · `newtab-key`(6) · `my-spaces`(7) · `resume-all`(8 — 버튼은 5번 `my-tabs` 안에 있어 둘 다 필요) · `claude-notes`(10 — 버튼은 5번 안) · `claude-branch`(11 — 버튼은 5번 안) · `tower`(12 — 버튼은 5번 안) · `nav-history`(13 — 맨 위 띠, 5번과 같이)
+- 기능 이름: `title-sync`(1·2) · `image-paste`(3) · `my-agents`(4) · `my-tabs`(5) · `newtab-key`(6) · `my-spaces`(7) · `resume-all`(8 — 버튼은 5번 `my-tabs` 안에 있어 둘 다 필요) · `claude-notes`(10 — 버튼은 5번 안) · `claude-branch`(11 — 버튼은 5번 안) · `tower`(12 — 버튼은 5번 안) · `nav-history`(13 — 맨 위 띠, 5번과 같이) · `my-files`(14)
 - **손으로 고친 흔적**: 설치본 mod 파일을 직접 고쳐 둔 경우입니다(설치 기록 `%USERPROFILE%\.config\herdr-app\.herdr-custom\installed.json` 과 비교). 그대로 두고 멈추며, 덮으려면 `--apply <이름> --force` — 덮기 전에 `.herdr-custom\backup\<시각>\` 로 백업합니다.
 - 기능 하나만: `python scripts\install_<…>.py --status` / `--dry-run` / (옵션 없음 = 적용) / `--remove` 이 PC 의 앱 설정 폴더는 `%USERPROFILE%\.config\herdr-app\` 입니다.
 
@@ -56,6 +57,7 @@ herdr 데스크톱 앱(herdr-app)에 아래 기능들을 깔아 주는 묶음입
 | 10 | Claude 탭을 누른 채 우상단 `Notes` → 오른쪽 패널에 그 세션 notes 탭(목표·할 일·메모) → 다른 Claude 탭을 누르면 2초 안에 그 세션 노트로 → `Notes` 한 번 더 누르면 접힘 |
 | 11 | Claude 탭을 누른 채 우상단 `Branch` → 바로 오른쪽 새 탭에 같은 대화가 `<원래 이름>_br` 이름으로 열림(`/status` 로 보면 세션 id 가 다름) → 원래 탭에서도 계속 이어서 쓸 수 있음 / 셸 탭·다른 기기 탭에서 누르면 까닭이 뜸(Esc 로 닫기) |
 | 13 | 상단 왼쪽 ← 아이콘을 한 번 → 알림 'Nav history on'(켜짐, '모르는 명령' 알림이 뜨면 안 됨) → 탭·공간·서버 세션을 서너 군데 눌러 본 뒤 상단 왼쪽 ← 아이콘 또는 마우스 **뒤로** 버튼 → 방금 보던 곳으로, → 아이콘·**앞으로** 버튼 → 되돌아감 / 끝남(채운 점) 세션으로 뒤로 가도 그 점이 남고, 다른 세션으로 옮기면 빈 동그라미 / 팔레트 `Nav history: stop` 뒤 ← 아이콘 → 다시 켜짐(알림 'Nav history on') |
+| 14 | 상단 Files → 패널 위 입력 칸에 `~/Downloads` + Enter → 그 폴더가 맨 위, 제목 옆 `⟲ 탭 폴더` 누르면 원래 폴더로 / 이 PC 파일 클릭 → 기본 프로그램으로 열림, 우클릭 → 「글자 미리보기」 / 원격(맥미니·서버) 탭에서 HTML 클릭 → 저장 창(처음엔 Downloads, 같은 이름이 있으면 `이름 (1)`) → 받는 동안 줄 옆 '받는 중…', 다 받으면 `⟳` → 다시 클릭 → 브라우저로 열림 / 원격에서 그 파일을 고침 → 3초 안에 '바뀐 파일을 받았습니다' 알림(창은 다시 안 뜸) → 브라우저 F5 / 우클릭 → 「따라가기 끄기」 → 표시가 `✓` / Windows 원격이면 '받을 수 없는 기기' |
 | 4·5·7 | 다른 세션에 있을 때 끝난(채운 점) 세션을 누름 → **계속 채운 점**(탭 점·공간 점도 그대로) → 다른 세션을 누르면 그때 빈 동그라미 |
 | 7 | 좌상단 공간 줄 왼쪽 ▾ 누르면 세션 목록이 접히고(▸) 다시 누르면 펼쳐짐 — 이때 **선택된 공간은 안 바뀜** / 세션 줄 누르면 그 창으로 이동 / 앱 껐다 켜도 펼침·접힘 그대로 / 공간을 끌어 순서 바꾸기도 그대로 됨 / 세션 없는 공간엔 버튼 없음 / 세션 줄을 다른 공간 줄로 끌면 그 줄에 점선 → 놓으면 그 공간으로 넘어가고 대화가 그대로 이어지며 탭 이름도 그대로 / 다시 원래 공간으로 끌어 옮기기 / 같은 공간 안에서 세션 줄을 다른 세션 줄 위로 끌면 그 줄에 점선 → 놓으면 그 탭 자리로 순서가 바뀜(상단 탭 순서도 같이, 0.7.2) / 목록 밖에 놓으면 취소 / 세션 줄 오른쪽에 주소(`t7`)·지난 시간(Agents 목록과 같은 값) / 세션이 있는 공간을 접으면(▸) 줄 오른쪽에 세션 수, 그 안에 끝남·확인 필요·작업 중이 있으면 표시도 / 세션 없는 공간 줄이 낮고 흐림 |
 
@@ -66,7 +68,7 @@ herdr 데스크톱 앱(herdr-app)에 아래 기능들을 깔아 주는 묶음입
 - **`2_상태확인.bat`** — 아무것도 바꾸지 않고 기능별 상태만 보여 줌 (`python setup.py --status`, `--json` 가능)
 - **`3_되돌리기.bat`** — 전부 해제하고 기본 레이아웃(`main`)으로 돌아감. 복제본 파일은 남겨 둠(`mods\resume-all\`·`mods\claude-notes\`·`mods\claude-branch\`·`mods\nav-history\` 만 지움 — 켜 둔 Nav history 창도 끔, 맨 위 띠는 레이아웃에서 빼고 제목 표시줄 설정을 되돌림, 지나온 기록 `data\nav-history\` 는 남김)
 - **각자 덧붙인 기능**(복제본에 넣은 내 버튼·코드)은 `%USERPROFILE%\.config\herdr-app\.herdr-custom\addons\<이름>.json` 에 적어 두면 다시 설치해도 지켜집니다 — 꼴은 `scripts\addons.py` 맨 위. 이 폴더는 되돌리기도 안 건드립니다
-- **완전 삭제** — 되돌리기 후 `%USERPROFILE%\.config\herdr-app\` 에서 `layouts\my-main.json`, `mods\my-agents\`, `mods\my-tabs\`, `mods\my-spaces\` 를 지움
+- **완전 삭제** — 되돌리기 후 `%USERPROFILE%\.config\herdr-app\` 에서 `layouts\my-main.json`, `mods\my-agents\`, `mods\my-tabs\`, `mods\my-spaces\`, `mods\my-files\` 를 지움
 - 화면이 망가졌을 때 비상 탈출: 앱에서 **`Ctrl+Alt+Shift+Esc`** (기본 화면으로 복귀)
 
 ## 알아 둘 점
@@ -107,6 +109,7 @@ herdr-custom/
 │   ├── install_claude_notes.py     10 (버튼은 5번 my-tabs 가 넣음)
 │   ├── install_claude_branch.py    11 (버튼은 5번 my-tabs 가 넣음)
 │   ├── install_nav_history.py      13 (앱 0.1.16 문턱, 예전 판이 건 키 걷어내기, 맨 위 띠 칸 넣기·빼기는 top_bar.py)
+│   ├── install_my_files.py         14 (오른쪽 패널 files 칸 → my-files, 끼우는 코드는 assets/my-files)
 │   ├── install_tower.py            12 (버튼은 5번 my-tabs 가 넣음, 상주 mod 칸 + ~/.claude/tower-data)
 │   ├── done_hold.py                4·5·8 공용: '끝남'을 다른 세션 누를 때까지 끝남으로 보이기
 │   ├── mark_done.py                4: Agents 줄 우클릭 「끝남으로 표시」(herdr.seen=turn-1)
@@ -123,6 +126,7 @@ herdr-custom/
     ├── claude-branch/              11 팝업 mod (main.js, mod.json, branch.svg) — 새 탭에 --fork-session
     ├── tower/                      12 팝업 mod (main.js, mod.json, tower.svg) + 지휘 세션 도구 tower_cli.py·CLAUDE.md·settings.json·personal.md 틀
     ├── tower-watch/                12 상주 mod (화면 없음) — 상태가 바뀌면 tower_cli.py tick
+    ├── my-files/                   14 원본 files 에 끼워 넣는 코드 조각(helpers.js 맨 위 함수, methods.js 클래스 메서드) — 따로 깔리는 mod 가 아님
     ├── claude-notes/               오른쪽 패널 mod (main.js, mod.json, notes.svg) — notes 읽기만
     └── resume-all/                 9 팝업 mod (main.js, read_sessions.ps1 — 대화 기록 읽기만, mod.json, resume.svg)
 ```

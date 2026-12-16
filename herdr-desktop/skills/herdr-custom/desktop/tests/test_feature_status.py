@@ -281,6 +281,7 @@ def test_choices_cover_every_feature_once(home):
     names = [n for _t, ns in setup.GROUPS for n in ns]
     assert sorted(names) == sorted(f.name for f in setup.FEATURES)  # 새 기능을 묶음에 빠뜨리지 않게
     assert all(len(ns) <= 4 and len(t) <= 12 for t, ns in setup.GROUPS)  # AskUserQuestion 한도
+    assert len(setup.GROUPS) <= 4  # 한 번에 4개 — 넘으면 SKILL.md 「설치」 묻는 순서를 다시 짠다
     assert all(len(setup.SHORT[n].split()) <= 5 for n in names)
     assert all(d in setup.BY_NAME for ds in setup.NEEDS.values() for d in ds)
     before = tree(home)
