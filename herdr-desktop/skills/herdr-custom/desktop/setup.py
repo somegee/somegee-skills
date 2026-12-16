@@ -11,7 +11,7 @@
   python setup.py --remove                          # 전부 되돌림
   python setup.py --choices --json                  # 고르기 화면용: 묶음별 기능·지금 상태·추천·함께 필요한 기능 (아무것도 안 바꿈)
 
-기능 이름: title-sync, image-paste, my-agents, resume-all, claude-notes, claude-branch, my-files, my-tabs, newtab-key, nav-history, my-spaces, app-settings
+기능 이름: title-sync, image-paste, my-agents, resume-all, claude-notes, claude-branch, claude-live, my-files, my-tabs, newtab-key, nav-history, my-spaces, app-settings
 기능 하나만 볼 땐 scripts/install_<…>.py --status / --dry-run 도 된다. 언제 무엇을 돌릴지는 SKILL.md 2갈래(2-3 행동 가이드).
 """
 from __future__ import annotations
@@ -47,7 +47,7 @@ class Feature(NamedTuple):
 
 # nav-history 도 my-tabs 보다 먼저(맨 위 띠가 있으면 my-tabs 가 탭 줄의 창 버튼을 끈다).
 # 순서 중요: title-sync 가 기본 레이아웃을 my-main 으로 복제·전환한다.
-# resume-all·claude-notes·claude-branch 가 my-tabs 보다 먼저 — 그 mod 가 있어야 my-tabs 의 Resume·Notes·Branch 버튼이 그걸 연다.
+# resume-all·claude-notes·claude-branch·claude-live 가 my-tabs 보다 먼저 — 그 mod 가 있어야 my-tabs 의 Resume·Notes·Branch 버튼이 그걸 연다.
 FEATURES = [
     Feature("title-sync", "install_title_sync", "/rename 하면 상단 탭 이름이 따라감 (+ 기본 레이아웃을 my-main 으로 복제)",
             "Claude 탭에서 /rename 테스트 → 2초쯤 뒤 상단 탭 이름이 '테스트'"),
@@ -61,6 +61,8 @@ FEATURES = [
             "Claude 탭을 누른 채 우상단 Notes → 오른쪽 패널에 그 세션 notes 탭 / 다른 공간의 Claude 탭을 눌러도 패널은 열린 채 2초 안에 그 세션 노트로 / Notes 한 번 더 → 접힘"),
     Feature("claude-branch", "install_claude_branch", "우상단 Branch: 보고 있는 Claude 세션을 새 탭에 갈래로(claude --resume --fork-session, 지금 탭은 원래 세션 그대로)",
             "Claude 탭을 누른 채 우상단 Branch → 바로 오른쪽 새 탭에 같은 대화가 '<원래 이름>_br' 이름으로 열림(새 세션 id) / 원래 탭은 그대로 이어서 쓸 수 있음 / 셸 탭에서 누르면 까닭이 뜸"),
+    Feature("claude-live", "install_claude_live", "우상단 Live: 화면 보기·음성 지시가 붙은 Claude 세션(live 세션)이 있으면 그 창으로, 없으면 보고 있는 탭과 같은 폴더에 새로 켬. Ctrl+F12 로 말하면 그 세션에 입력, 「멈춰…」로 시작하면 멈춤 (실행 환경 ~/.claude/live-screen, 준비물은 README 「Live」)",
+            "Claude 탭을 누른 채 우상단 Live → 바로 오른쪽 새 탭에 claude 가 켜짐(경고 창에서 'I am using this for local development') → 몇 초 뒤 Live 버튼이 「Live ●」 / 다른 탭에서 Live → live 세션 창으로 이동 / Ctrl+F12 → 삑 + 「🎤 듣는 중」 → 말하기 → live 세션에 '[음성] …' 입력 / 일하는 중 Ctrl+F12 → 「멈추고 ○○ 해줘」 → 멈춘 뒤 새 지시"),
     Feature("my-files", "install_my_files", "오른쪽 Files 패널: 경로 입력으로 이동 + 파일 클릭 = 기본 프로그램으로 열기 + 원격(mac·Linux) 파일 받기·바뀌면 자동으로 따라 받기 + 우클릭 메뉴",
             "오른쪽 Files 위 입력 칸에 폴더 경로 + Enter → 그 폴더가 맨 위, 제목 옆 '⟲ 탭 폴더'로 되돌아감 / 이 PC 파일 클릭 → 기본 프로그램으로 열림 / 맥미니 등 원격 탭에서 HTML 클릭 → 저장 창(처음엔 Downloads) → 받으면 줄 옆 ⟳ → 다시 클릭 → 열림 / 원격에서 그 파일을 고치면 3초 안에 '바뀐 파일을 받았습니다' 알림 → 열어 둔 브라우저에서 F5 / 줄 우클릭 → 받기·다른 위치로 받기·폴더에서 보기·따라가기 끄기·글자 미리보기·전체 경로 복사"),
     Feature("nav-history", "install_nav_history", "마우스 뒤로·앞으로 옆 버튼과 맨 위 띠 왼쪽 ← → 아이콘으로 방금 보던 세션·탭·공간으로 이동 (원본 dawidope/herdr-nav-history 0.2.0, 앱 0.1.16+). 띠가 시스템 제목 표시줄 자리를 대신하고 창 버튼도 그림",
@@ -75,7 +77,7 @@ FEATURES = [
     Feature("app-settings", "install_app_settings", "앱 설정: 어두운 화면 + 사용 통계 안 보냄 (settings.json 두 항목만)",
             "앱 화면이 어두운 테마 (안 바뀌면 앱을 다시 켜기)"),
 ]
-ALIASES = {"files": "my-files", "파일": "my-files", "ctrl+n": "newtab-key", "ccd-key": "newtab-key", "title": "title-sync", "resume": "resume-all", "notes": "claude-notes", "branch": "claude-branch",
+ALIASES = {"files": "my-files", "파일": "my-files", "ctrl+n": "newtab-key", "ccd-key": "newtab-key", "title": "title-sync", "resume": "resume-all", "notes": "claude-notes", "branch": "claude-branch", "live": "claude-live", "라이브": "claude-live",
            "settings": "app-settings", "설정": "app-settings", "nav": "nav-history", "back": "nav-history", "뒤로": "nav-history", "마우스": "nav-history"}
 BY_NAME = {f.name: f for f in FEATURES}
 
@@ -84,13 +86,13 @@ BY_NAME = {f.name: f for f in FEATURES}
 # 묶음 이름은 질문 머리표(12자 이하), SHORT 는 선택지 이름(다섯 낱말 이하).
 GROUPS = [
     ("화면", ("my-tabs", "my-spaces", "my-agents", "title-sync")),
-    ("우상단 버튼", ("resume-all", "claude-branch")),
+    ("우상단 버튼", ("resume-all", "claude-branch", "claude-live")),
     ("오른쪽 패널", ("claude-notes", "my-files")),
     ("키·설정", ("image-paste", "newtab-key", "nav-history", "app-settings")),
 ]
 SHORT = {
     "my-tabs": "상단 탭 바", "my-spaces": "좌상단 Spaces 펼치기", "my-agents": "사이드바 세 칸 스위치·Agents",
-    "title-sync": "/rename → 탭 이름", "resume-all": "Resume 버튼: 세션 이어하기", "claude-notes": "Notes 버튼: 노트 패널", "claude-branch": "Branch 버튼: 세션 갈래", "my-files": "Files: 원격 받기·열기",
+    "title-sync": "/rename → 탭 이름", "resume-all": "Resume 버튼: 세션 이어하기", "claude-notes": "Notes 버튼: 노트 패널", "claude-branch": "Branch 버튼: 세션 갈래", "claude-live": "Live 버튼: 화면·음성 세션", "my-files": "Files: 원격 받기·열기",
     "image-paste": "Ctrl+Shift+V 그림 붙여넣기", "newtab-key": "Ctrl+N 새 터미널 탭", "nav-history": "마우스 뒤로·앞으로 세션 이동",
     "app-settings": "어두운 화면·통계 끔",
 }
@@ -102,6 +104,7 @@ BLURB = {
     "resume-all": "재부팅 뒤 셸만 남은 Claude 세션들을 우상단 Resume 으로 한 번에 이어합니다.",
     "claude-notes": "우상단 Notes 로 보고 있는 Claude 세션의 notes 를 오른쪽 패널에서 봅니다.",
     "claude-branch": "우상단 Branch 로 보고 있는 Claude 세션을 새 탭에 갈래로 복사해 엽니다.",
+    "claude-live": "우상단 Live 로 화면을 보고 말로 지시받는 Claude 세션을 켜거나 그리로 가고, Ctrl+F12 로 말하면 그 세션에 들어갑니다.",
     "my-files": "오른쪽 Files 패널에서 경로로 바로 가고, 파일을 눌러 기본 프로그램으로 열고, 원격 기기 파일은 이 PC 로 받아 바뀌면 따라 받습니다.",
     "my-tabs": "상단 탭을 다듬습니다(탭 이름·끌 때 점선·x 두 번 눌러 닫기·우상단 버튼 자리).",
     "newtab-key": "Ctrl+N 으로 새 터미널 탭을 엽니다.",
@@ -110,7 +113,7 @@ BLURB = {
     "app-settings": "앱을 어두운 화면으로 하고 사용 통계 전송을 끕니다.",
 }
 # 이 기능의 버튼이 들어가 있는 곳 — 같이 깔리지 않으면 눌러 볼 데가 없다
-NEEDS = {"resume-all": ("my-tabs",), "claude-notes": ("my-tabs",), "claude-branch": ("my-tabs",), "nav-history": ("my-tabs",)}
+NEEDS = {"resume-all": ("my-tabs",), "claude-notes": ("my-tabs",), "claude-branch": ("my-tabs",), "claude-live": ("my-tabs",), "nav-history": ("my-tabs",)}
 
 
 def pick(names: str) -> list:

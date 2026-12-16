@@ -132,6 +132,21 @@ BRANCH_PATCHES = [
 ]
 
 
+LIVE_MOD = "claude-live"
+# 우상단 Live 버튼 → claude-live 팝업(live 세션이 있으면 그 창으로, 없으면 보고 있는 탭과 같은 폴더에 새로 켬).
+# live 세션이 살아 있으면(이름표 claude.live=1 — live-screen 이 스스로 붙이고 끌 때 뗀다) 이름을 펴고 강조한다.
+LIVE_JS = NL.join([
+    "// [herdr-custom claude-live] live 세션(화면 보기·음성 지시)이 살아 있나. mods/claude-live 의 findLive() 와 같은 규칙.",
+    "function liveRunning() {",
+    '  return terminals().some((t) => t.state === "live" && !String(t.address ?? "").includes("/") && t.labels?.["claude.live"] === "1");',
+    "}",
+    "",
+])
+LIVE_PATCHES = [
+    ("export default class Tabs extends View {", LIVE_JS + "export default class Tabs extends View {"),
+]
+
+
 NAV_MOD = "nav-history"
 # nav-history 를 깔면 ← → 와 창 버튼은 레이아웃 맨 위 띠(mods/top-bar, install_nav_history.py 가 넣음)가 그린다.
 # 띠가 시스템 제목 표시줄을 끄므로(titlebar none) 탭 줄도 창 버튼을 그리려 한다 → 두 벌이 안 되게 탭 줄 것은 끈다.
@@ -226,8 +241,13 @@ BAR_RENDER = r'''    // [herdr-custom button-bar] items: { id, label, icon?, pan
     };'''
 
 
-def button_bar_patches(resume: bool, notes: bool, branch: bool) -> list:
+def button_bar_patches(resume: bool, notes: bool, branch: bool, live: bool = False) -> list:
     items = []
+    if live:
+        items.append('liveRunning() ? { id: "live", label: "Live ●", icon: "mods/%s/live.svg", keep: true, accent: true, '
+                     'onClick: () => openOverlay({ mod: "%s", kind: "dialog", width: 460, height: 170 }) } : '
+                     '{ id: "live", label: "Live", icon: "mods/%s/live.svg", onClick: () => openOverlay({ mod: "%s", kind: "dialog", width: 460, height: 170 }) }'
+                     % (LIVE_MOD, LIVE_MOD, LIVE_MOD, LIVE_MOD))
     if resume:
         items.append('resumeCount ? { id: "resume", label: `Resume ${resumeCount}`, icon: "mods/%s/resume.svg", keep: true, accent: true, '
                      'onClick: () => openOverlay({ mod: "%s", kind: "dialog", width: 600, height: Math.min(620, 200 + resumeCount * 56) }) } : '
@@ -257,6 +277,10 @@ def has_nav() -> bool:
     return os.path.exists(mod_js(NAV_MOD))
 
 
+def has_live() -> bool:
+    return os.path.exists(mod_js(LIVE_MOD))
+
+
 def has_branch() -> bool:
     return os.path.exists(mod_js(BRANCH_MOD))
 
@@ -273,21 +297,22 @@ def has_resume() -> bool:
 def patches() -> list:
     return (PATCHES + (RESUME_PATCHES if has_resume() else [])
             + (NOTES_PATCHES if has_notes() else []) + (BRANCH_PATCHES if has_branch() else [])
-            + (NAV_PATCHES if has_nav() else []) + button_bar_patches(has_resume(), has_notes(), has_branch()))
+            + (LIVE_PATCHES if has_live() else [])
+            + (NAV_PATCHES if has_nav() else []) + button_bar_patches(has_resume(), has_notes(), has_branch(), has_live()))
 
 
 def patched(src: str) -> str:
     src = apply_patches(src, patches(), BASE)
-    if has_resume():
+    if has_resume() or has_live():
         src = ensure_imports(src, ("terminals",))
     return done_hold.apply(src, BASE)
 
 
 def wiring() -> str:
     extra = addons.summary(CLONE)
-    return "Resume 버튼 %s / Notes 버튼 %s / Branch 버튼 %s / ← → 아이콘 %s%s" % (
+    return "Resume 버튼 %s / Notes 버튼 %s / Branch 버튼 %s / Live 버튼 %s / ← → 아이콘 %s%s" % (
         "있음" if has_resume() else "없음(resume-all 미설치)", "있음" if has_notes() else "없음(claude-notes 미설치)",
-        "있음" if has_branch() else "없음(claude-branch 미설치)", "맨 위 띠로" if has_nav() else "없음(nav-history 미설치)", " / " + extra if extra else "")
+        "있음" if has_branch() else "없음(claude-branch 미설치)", "있음" if has_live() else "없음(claude-live 미설치)", "맨 위 띠로" if has_nav() else "없음(nav-history 미설치)", " / " + extra if extra else "")
 
 
 register(BASE, CLONE, patched)
@@ -302,7 +327,7 @@ def plan() -> Plan:
 
 
 def refresh() -> None:
-    """resume-all·claude-notes·claude-branch 를 만들거나 지운 뒤 부른다 — my-tabs 가 이미 있으면 버튼만 다시 맞춘다(레이아웃은 안 건드림)."""
+    """resume-all·claude-notes·claude-branch·claude-live 를 만들거나 지운 뒤 부른다 — my-tabs 가 이미 있으면 버튼만 다시 맞춘다(레이아웃은 안 건드림)."""
     if not os.path.exists(mod_js(CLONE)):
         return
     st = evaluate(safe_plan(FEATURE, plan))

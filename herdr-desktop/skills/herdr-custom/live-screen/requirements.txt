@@ -1,0 +1,7 @@
+mss
+numpy
+pillow
+psutil
+sherpa-onnx
+sounddevice
+faster-whisper

@@ -166,7 +166,7 @@ def test_rename_self_points_icons_at_clone():
 def test_built_mod_parses(tmp_path):
     p = tmp_path / "main.mjs"
     p.write_text(built(), encoding="utf-8")
-    r = subprocess.run([NODE, "--check", str(p)], capture_output=True, text=True, timeout=30)
+    r = subprocess.run([NODE, "--check", str(p)], capture_output=True, text=True, encoding="utf-8", timeout=30)
     assert r.returncode == 0, r.stderr
 
 
@@ -257,14 +257,14 @@ def js_string(name):
     with open(os.path.join(DESKTOP, "assets", "my-files", "helpers.js"), encoding="utf-8") as f:
         src = f.read()
     m = re.search(r"const %s = ('(?:[^'\\]|\\.)*');" % name, src)
-    return subprocess.run([NODE, "-e", "process.stdout.write(%s)" % m.group(1)], capture_output=True, text=True, check=True).stdout
+    return subprocess.run([NODE, "-e", "process.stdout.write(%s)" % m.group(1)], capture_output=True, text=True, encoding="utf-8", check=True).stdout
 
 
 @pytest.mark.skipif(not NODE or not shutil.which("sh"), reason="node·sh 없음")
 def test_stat_script_reports_size_mtime_and_missing(tmp_path):
     f = tmp_path / "a b.html"
     f.write_bytes(b"x" * 7)
-    r = subprocess.run(["sh", "-c", js_string("MF_STAT_SH"), "x", str(f), str(tmp_path / "none")], capture_output=True, text=True)
+    r = subprocess.run(["sh", "-c", js_string("MF_STAT_SH"), "x", str(f), str(tmp_path / "none")], capture_output=True, text=True, encoding="utf-8")
     lines = r.stdout.strip().split("\n")
     assert lines[0] == "7 %d" % int(f.stat().st_mtime) and lines[1] == "x x"
 
@@ -275,16 +275,18 @@ def test_resolve_script_expands_home_and_kinds(tmp_path):
     (tmp_path / "d" / "f.txt").write_text("x")
     env = {**os.environ, "HOME": str(tmp_path)}
     sh = js_string("MF_RESOLVE_SH")
-    got = [subprocess.run(["sh", "-c", sh, "x", p], capture_output=True, text=True, env=env).stdout.strip().split("\n")
+    got = [subprocess.run(["sh", "-c", sh, "x", p], capture_output=True, text=True, encoding="utf-8", env=env).stdout.strip().split("\n")
            for p in ("~/d", "~/d/f.txt", "~/nope")]
-    assert got[0] == ["d", str(tmp_path / "d")] and got[1] == ["f", str(tmp_path / "d" / "f.txt")] and got[2] == ["x"]
+    # sh 의 pwd 는 Git Bash 에서 /tmp/... 같은 유닉스 경로를 낸다 → 기대값도 sh 가 보는 경로로 맞춘다.
+    base = subprocess.run(["sh", "-c", 'cd "$1" && pwd', "x", str(tmp_path)], capture_output=True, text=True, encoding="utf-8").stdout.strip()
+    assert got[0] == ["d", base + "/d"] and got[1] == ["f", base + "/d/f.txt"] and got[2] == ["x"]
 
 
 @pytest.mark.skipif(not NODE or not shutil.which("sh"), reason="node·sh 없음")
 def test_save_script_quotes_osascript_and_suggests_free_name(tmp_path):
     (tmp_path / "a.html").write_text("x")
     stub = 'osascript(){ for a; do printf "[%s]\\n" "$a"; done; }; '
-    r = subprocess.run(["sh", "-c", stub + js_string("MF_SAVE_SH"), "x", "a.html", str(tmp_path)], capture_output=True, text=True)
+    r = subprocess.run(["sh", "-c", stub + js_string("MF_SAVE_SH"), "x", "a.html", str(tmp_path)], capture_output=True, text=True, encoding="utf-8")
     args = re.findall(r"\[(.*)\]", r.stdout)
     assert args[3].startswith('POSIX path of (choose file name with prompt "Save as" default name')  # 따옴표가 한 덩어리
     assert args[-2:] == ["a (1).html", str(tmp_path)]
@@ -344,7 +346,7 @@ def node_run(tmp_path, scenario):
     p.write_text(HARNESS + src + "\nconst cx = { timer: { every() {} }, spawn: f => f(cx), notify() {} };\n"
                  "const v = new Files(); v.init({}, cx); v.on = 'mini';\n(async () => {\n" + scenario
                  + "\nconsole.log(JSON.stringify({ calls, store, notes }));\n})();\n", encoding="utf-8")
-    r = subprocess.run([NODE, str(p)], capture_output=True, text=True, timeout=30)
+    r = subprocess.run([NODE, str(p)], capture_output=True, text=True, encoding="utf-8", timeout=30)
     assert r.returncode == 0, r.stderr
     return json.loads(r.stdout)
 
