@@ -118,11 +118,17 @@ def home(tmp_path):
     app = bin_dir / "herdr-app"
     app.write_text(FAKE_APP, encoding="utf-8")
     app.chmod(app.stat().st_mode | stat.S_IEXEC)
+    if os.name == "nt":
+        # Windows ignores the shebang and may otherwise launch the real app.
+        (bin_dir / "herdr-app.cmd").write_text(
+            '@echo off\n"%FAKE_APP_PYTHON%" "%~dp0herdr-app" %*\n', encoding="ascii"
+        )
     return h
 
 
 def run(home, *args):
     env = {**os.environ, "HERDR_APP_HOME": str(home), "PYTHONIOENCODING": "utf-8",
+           "FAKE_APP_PYTHON": sys.executable,
            "PATH": str(home.parent / "bin") + os.pathsep + os.environ.get("PATH", "")}
     r = subprocess.run([sys.executable, os.path.join(SCRIPTS, "install_my_files.py"), *args], capture_output=True, env=env, timeout=60)
     return r.returncode, r.stdout.decode("utf-8", "replace") + r.stderr.decode("utf-8", "replace")

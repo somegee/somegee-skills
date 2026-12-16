@@ -6,7 +6,7 @@
 - 스위치 mod 는 assets/sidebar-switch(고른 칸·거르기를 shared sidebar.view/machine/busy 로 내놓음).
 - 상태 칸 = my-agents Priority(묶음 이름 한글), 최근 칸 = 마지막으로 본 순서(보는 동안은 순서 고정, 다른 칸 갔다 오면 다시 정렬).
 - 두 목록의 세션 줄에 마우스를 올리면 사이드바 오른쪽에 카드(HoverCard): 공간·기기·주소·에이전트·상태·하는 일·notes 진행·컨텍스트.
-  notes 는 ~/.claude/notes-data, 컨텍스트는 Tower 상태줄 기록 ~/.claude/tower-data/ctx (이 PC Claude 세션만).
+  notes 는 ~/.claude/notes-data, 컨텍스트는 상태줄 기록 ~/.claude/herdr-data/ctx (이 PC Claude 세션만).
 - 스위치가 레이아웃에 없으면 패치한 코드는 예전과 똑같이 돈다(switchOn() 으로 가름). 그래서 패치는 늘 넣는다.
 - 늘 켜지는 고침 두 가지: 프로그램이 섞여도(Claude + Codex) 공간 칩이 보이고(아이콘은 작게 옆에),
   다른 기기 세션은 기기 이름 글자 대신 서버 아이콘(이름은 툴팁).
@@ -54,7 +54,7 @@ function cardAgo(ms) {
 async function cardJson(path) {
   try { const s = await readTextFile(path); return s ? JSON.parse(s) : null; } catch { return null; }
 }
-// 이 PC Claude 세션만: Tower 상태줄이 남긴 컨텍스트, notes 플러그인의 그 세션 탭 진행도
+// 이 PC Claude 세션만: 상태줄이 남긴 컨텍스트, notes 플러그인의 그 세션 탭 진행도
 async function cardExtra(address) {
   const hit = CARD_CACHE.get(address);
   if (hit && Date.now() - hit.at < CARD_TTL_MS) return false;
@@ -62,7 +62,7 @@ async function cardExtra(address) {
   const id = swMachine(address) ? null : terminals().find((x) => x.address === address)?.labels?.["claude.session"];
   if (!id || !/^[0-9a-f-]{36}$/.test(id)) return false;
   const base = home().replace(/[\\/]+$/, "") + "/.claude";
-  const snap = await cardJson(base + "/tower-data/ctx/" + id + ".json");
+  const snap = await cardJson(base + "/herdr-data/ctx/" + id + ".json");
   const ctx = snap && snap.used > 0 && snap.size > 0 ? { used: snap.used, size: snap.size } : null;
   const live = await cardJson(base + "/notes-data/live/" + id + ".json");
   const own = typeof live?.file === "string" && /^(?:_all|sessions\/[A-Za-z0-9-]{1,80}|[A-Za-z0-9-]{1,200})\.json$/.test(live.file) ? [live.file] : [];
@@ -127,9 +127,9 @@ const sortOf = () => (switchOn() ? (shared("sidebar.view") === "recent" ? RECENT
      r'''    this.track(list, now);
     this.noteSeen(shown, now);
 '''),
-    (r'''    list = list.filter((a) => !commanders.has(a.address));
+    (r'''    list = list.filter((a) => a.pinned || !nested.has(a.address));
 ''',
-     r'''    list = list.filter((a) => !commanders.has(a.address));
+     r'''    list = list.filter((a) => a.pinned || !nested.has(a.address));
     const sw = switchOn();
     if (sw) list = list.filter((a) => passMachine(swMachine(a.address)) && !(busyOnly() && a.status === "idle" && !a.focused));
 '''),

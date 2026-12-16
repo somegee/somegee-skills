@@ -11,7 +11,7 @@
   python setup.py --remove                          # 전부 되돌림
   python setup.py --choices --json                  # 고르기 화면용: 묶음별 기능·지금 상태·추천·함께 필요한 기능 (아무것도 안 바꿈)
 
-기능 이름: title-sync, image-paste, my-agents, tower, resume-all, claude-notes, claude-branch, my-files, my-tabs, newtab-key, nav-history, my-spaces, app-settings
+기능 이름: title-sync, image-paste, my-agents, resume-all, claude-notes, claude-branch, my-files, my-tabs, newtab-key, nav-history, my-spaces, app-settings
 기능 하나만 볼 땐 scripts/install_<…>.py --status / --dry-run 도 된다. 언제 무엇을 돌릴지는 SKILL.md 2갈래(2-3 행동 가이드).
 """
 from __future__ import annotations
@@ -47,7 +47,7 @@ class Feature(NamedTuple):
 
 # nav-history 도 my-tabs 보다 먼저(맨 위 띠가 있으면 my-tabs 가 탭 줄의 창 버튼을 끈다).
 # 순서 중요: title-sync 가 기본 레이아웃을 my-main 으로 복제·전환한다.
-# tower·resume-all·claude-notes·claude-branch 가 my-tabs 보다 먼저 — 그 mod 가 있어야 my-tabs 의 Tower·Resume·Notes·Branch 버튼이 그걸 연다.
+# resume-all·claude-notes·claude-branch 가 my-tabs 보다 먼저 — 그 mod 가 있어야 my-tabs 의 Resume·Notes·Branch 버튼이 그걸 연다.
 FEATURES = [
     Feature("title-sync", "install_title_sync", "/rename 하면 상단 탭 이름이 따라감 (+ 기본 레이아웃을 my-main 으로 복제)",
             "Claude 탭에서 /rename 테스트 → 2초쯤 뒤 상단 탭 이름이 '테스트'"),
@@ -55,8 +55,6 @@ FEATURES = [
             "Win+Shift+S 로 캡처 → Claude 창에서 Ctrl+Shift+V → 그림 한 장", takes_key=True),
     Feature("my-agents", "install_agents_name_only", "사이드바 세 칸 스위치(공간·상태·최근, Spaces·Agents 를 한 칸으로) + Agents: 세션명만 + 지금 하는 일 + 우클릭 「끝남으로 표시」 + 공간 색 칩·터미널 주소 + 줄에 마우스를 올리면 오른쪽 카드",
             "사이드바 위 공간·상태·최근을 누르면 알약이 미끄러지며 목록이 바뀜 / 최근 칸은 보는 동안 눌러도 순서 그대로, 다른 칸 갔다 오면 갱신 / 전체·이 PC·서버·「일하는 것만」으로 거르기 / 세션 줄에 마우스를 0.5초 → 사이드바 오른쪽에 카드 / Claude 가 일하는 중일 때 상태 칸에 세션명 + 아래 작은 글씨로 하는 일 / 쉬는 중 줄 우클릭 → 「끝남으로 표시」 → 끝남(채운 점)으로 바뀜 / 줄 왼쪽에 공간 색 칩, 오른쪽에 주소(t7)·지난 시간 / 세션이 적으면 Agents 칸이 줄고 Spaces 가 넓어짐(Agents 머리 시계 아이콘 → 「높이를 내용에 맞춤」으로 끔)"),
-    Feature("tower", "install_tower", "우상단 Tower: 한곳에서 지시하면 지휘 세션이 Claude 세션들에 나눠 보내고, 칸반 현황판으로 보기(맡긴 일이 끝나면 자동 보고)",
-            "우상단 Tower → 팝업 왼쪽에 상태별 레인(대기·작업 중·확인 필요·끝남)과 세션 카드 / 오른쪽 입력창에 지시 → 지휘 세션이 맞는 세션을 골라 보내고 채팅에 보낸 줄 / 그 세션이 끝나면 채팅에 보고"),
     Feature("resume-all", "install_resume_all", "우상단 Resume: 재부팅 뒤 셸만 남은 Claude 세션 골라서 일괄 이어하기",
             "hc server stop → hc server start(herdr 밖 PowerShell 에서) → 우상단 Resume N → 팝업에서 이어하기 → 각 탭에 claude 가 이전 대화로 열림"),
     Feature("claude-notes", "install_claude_notes", "우상단 Notes: 보고 있는 Claude 세션의 notes 를 오른쪽 패널에서 보기(notes 플러그인 0.22.0+ 는 herdr 안에서 TUI 옆 창을 숨김)",
@@ -77,7 +75,7 @@ FEATURES = [
     Feature("app-settings", "install_app_settings", "앱 설정: 어두운 화면 + 사용 통계 안 보냄 (settings.json 두 항목만)",
             "앱 화면이 어두운 테마 (안 바뀌면 앱을 다시 켜기)"),
 ]
-ALIASES = {"files": "my-files", "파일": "my-files", "지휘": "tower", "ctrl+n": "newtab-key", "ccd-key": "newtab-key", "title": "title-sync", "resume": "resume-all", "notes": "claude-notes", "branch": "claude-branch",
+ALIASES = {"files": "my-files", "파일": "my-files", "ctrl+n": "newtab-key", "ccd-key": "newtab-key", "title": "title-sync", "resume": "resume-all", "notes": "claude-notes", "branch": "claude-branch",
            "settings": "app-settings", "설정": "app-settings", "nav": "nav-history", "back": "nav-history", "뒤로": "nav-history", "마우스": "nav-history"}
 BY_NAME = {f.name: f for f in FEATURES}
 
@@ -86,13 +84,13 @@ BY_NAME = {f.name: f for f in FEATURES}
 # 묶음 이름은 질문 머리표(12자 이하), SHORT 는 선택지 이름(다섯 낱말 이하).
 GROUPS = [
     ("화면", ("my-tabs", "my-spaces", "my-agents", "title-sync")),
-    ("우상단 버튼", ("tower", "resume-all", "claude-branch")),
+    ("우상단 버튼", ("resume-all", "claude-branch")),
     ("오른쪽 패널", ("claude-notes", "my-files")),
     ("키·설정", ("image-paste", "newtab-key", "nav-history", "app-settings")),
 ]
 SHORT = {
     "my-tabs": "상단 탭 바", "my-spaces": "좌상단 Spaces 펼치기", "my-agents": "사이드바 세 칸 스위치·Agents",
-    "title-sync": "/rename → 탭 이름", "resume-all": "Resume 버튼: 세션 이어하기", "claude-notes": "Notes 버튼: 노트 패널", "claude-branch": "Branch 버튼: 세션 갈래", "tower": "Tower 버튼: 지휘·현황판", "my-files": "Files: 원격 받기·열기",
+    "title-sync": "/rename → 탭 이름", "resume-all": "Resume 버튼: 세션 이어하기", "claude-notes": "Notes 버튼: 노트 패널", "claude-branch": "Branch 버튼: 세션 갈래", "my-files": "Files: 원격 받기·열기",
     "image-paste": "Ctrl+Shift+V 그림 붙여넣기", "newtab-key": "Ctrl+N 새 터미널 탭", "nav-history": "마우스 뒤로·앞으로 세션 이동",
     "app-settings": "어두운 화면·통계 끔",
 }
@@ -101,7 +99,6 @@ BLURB = {
     "title-sync": "/rename 하거나 Claude 가 제목을 지으면 상단 탭 이름이 따라 바뀝니다.",
     "image-paste": "Ctrl+Shift+V 로 클립보드 그림을 Claude 에 붙여넣습니다.",
     "my-agents": "사이드바 위 공간·상태·최근 스위치로 Spaces·Agents 를 한 칸에서 바꿔 보고, 세션 이름·하는 일·공간 색 칩·주소와 마우스를 올리면 뜨는 카드, 우클릭 '끝남' 표시를 씁니다.",
-    "tower": "우상단 Tower 에서 한곳에 지시하면 여러 Claude 세션에 나눠 보내고 칸반 현황판으로 보여 줍니다.",
     "resume-all": "재부팅 뒤 셸만 남은 Claude 세션들을 우상단 Resume 으로 한 번에 이어합니다.",
     "claude-notes": "우상단 Notes 로 보고 있는 Claude 세션의 notes 를 오른쪽 패널에서 봅니다.",
     "claude-branch": "우상단 Branch 로 보고 있는 Claude 세션을 새 탭에 갈래로 복사해 엽니다.",
@@ -113,7 +110,7 @@ BLURB = {
     "app-settings": "앱을 어두운 화면으로 하고 사용 통계 전송을 끕니다.",
 }
 # 이 기능의 버튼이 들어가 있는 곳 — 같이 깔리지 않으면 눌러 볼 데가 없다
-NEEDS = {"tower": ("my-tabs",), "resume-all": ("my-tabs",), "claude-notes": ("my-tabs",), "claude-branch": ("my-tabs",), "nav-history": ("my-tabs",)}
+NEEDS = {"resume-all": ("my-tabs",), "claude-notes": ("my-tabs",), "claude-branch": ("my-tabs",), "nav-history": ("my-tabs",)}
 
 
 def pick(names: str) -> list:

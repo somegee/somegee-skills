@@ -142,36 +142,8 @@ NAV_PATCHES = [
 ]
 
 
-TOWER_MOD = "tower"
-# 우상단 Files 왼쪽 맨 앞 Tower 버튼 → tower 팝업(칸반 현황판 + 지휘 채팅). 확인 필요(권한 질문) 세션이 있으면 빨간 숫자.
-TOWER_JS = NL.join([
-    "// [herdr-custom tower] 권한 질문을 기다리는 에이전트 수 — Tower 버튼의 빨간 숫자.",
-    "function towerBlockedCount() {",
-    '  return terminals().filter((t) => t.state === "live" && (typeof t.status === "object" ? t.status?.state : t.status) === "blocked").length;',
-    "}",
-    "",
-])
-TOWER_BUTTON = NL.join([
-    "      // [herdr-custom tower] 한곳에서 지시하고 현황판으로 보기",
-    '      .child(h_flex().id("tower").h(26).px(8).gap(5).flex_none().items_center().rounded(6)',
-    '        .text_size(12).bg(t.chrome).text_color(t.muted).hover(s => s.bg(t.hover)).on_mouse_down("left", stop)',
-    '        .on_click(() => openOverlay({ mod: "%s", kind: "dialog", width: 0.92, height: 0.88, frame: "none" }))' % TOWER_MOD,
-    '        .child(svg("mods/%s/tower.svg").size(14)).child("Tower")' % TOWER_MOD,
-    '        .when(towerBlockedCount() > 0, el => el.child(div().px(5).h(16).rounded(8).bg(t.blocked).text_color("#ffffff")',
-    "          .text_size(10.5).font_semibold().child(String(towerBlockedCount())))))",
-])
-TOWER_PATCHES = [
-    ("export default class Tabs extends View {", TOWER_JS + "export default class Tabs extends View {"),
-    (FILES_BUTTON, TOWER_BUTTON + NL + FILES_BUTTON),
-]
-
-
 def has_nav() -> bool:
     return os.path.exists(mod_js(NAV_MOD))
-
-
-def has_tower() -> bool:
-    return os.path.exists(mod_js(TOWER_MOD))
 
 
 def has_branch() -> bool:
@@ -188,22 +160,22 @@ def has_resume() -> bool:
 
 
 def patches() -> list:
-    return (PATCHES + (TOWER_PATCHES if has_tower() else []) + (RESUME_PATCHES if has_resume() else [])
+    return (PATCHES + (RESUME_PATCHES if has_resume() else [])
             + (NOTES_PATCHES if has_notes() else []) + (BRANCH_PATCHES if has_branch() else [])
             + (NAV_PATCHES if has_nav() else []))
 
 
 def patched(src: str) -> str:
     src = apply_patches(src, patches(), BASE)
-    if has_resume() or has_tower():
+    if has_resume():
         src = ensure_imports(src, ("terminals",))
     return done_hold.apply(src, BASE)
 
 
 def wiring() -> str:
     extra = addons.summary(CLONE)
-    return "Tower 버튼 %s / Resume 버튼 %s / Notes 버튼 %s / Branch 버튼 %s / ← → 아이콘 %s%s" % (
-        "있음" if has_tower() else "없음(tower 미설치)", "있음" if has_resume() else "없음(resume-all 미설치)", "있음" if has_notes() else "없음(claude-notes 미설치)",
+    return "Resume 버튼 %s / Notes 버튼 %s / Branch 버튼 %s / ← → 아이콘 %s%s" % (
+        "있음" if has_resume() else "없음(resume-all 미설치)", "있음" if has_notes() else "없음(claude-notes 미설치)",
         "있음" if has_branch() else "없음(claude-branch 미설치)", "맨 위 띠로" if has_nav() else "없음(nav-history 미설치)", " / " + extra if extra else "")
 
 
@@ -219,7 +191,7 @@ def plan() -> Plan:
 
 
 def refresh() -> None:
-    """tower·resume-all·claude-notes·claude-branch 를 만들거나 지운 뒤 부른다 — my-tabs 가 이미 있으면 버튼만 다시 맞춘다(레이아웃은 안 건드림)."""
+    """resume-all·claude-notes·claude-branch 를 만들거나 지운 뒤 부른다 — my-tabs 가 이미 있으면 버튼만 다시 맞춘다(레이아웃은 안 건드림)."""
     if not os.path.exists(mod_js(CLONE)):
         return
     st = evaluate(safe_plan(FEATURE, plan))
