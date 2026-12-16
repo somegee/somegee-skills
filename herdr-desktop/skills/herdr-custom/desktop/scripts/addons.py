@@ -41,6 +41,9 @@ MIN_SIZE, MAX_SIZE = 200, 1600
 # my-tabs 원본(+ 플러그인 패치) 문장 — install_tabs_agent_name.py 의 버튼 자리와 같아야 한다(테스트가 확인)
 TABS_RENDER_ANCHOR = "    return h_flex().size_full().min_w(0).px(10)"
 TABS_FILES_ANCHOR = '      .when(enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))'
+# 우상단 버튼 묶음(button-bar)이 있으면 덧붙인 버튼은 그 안의 항목으로 TABS_BAR_SLOT 자리(Branch 와 Notes 사이)에 차례로 들어간다
+TABS_BAR_ANCHOR = "      .child(buttonBar(["
+TABS_BAR_SLOT = "/*addons*/"
 
 
 def mod_exists(name: str) -> bool:
@@ -100,7 +103,7 @@ def validate(data: dict) -> str:
     return ""
 
 
-def tabs_button_patches(name: str, spec) -> list:
+def tabs_button_patches(name: str, spec, src: str = "") -> list:
     """tabs_button → my-tabs 패치 두 개(버튼 만들기 + Files 왼쪽에 넣기). 형식이 틀리면 PatchError."""
     if not isinstance(spec, dict):
         raise PatchError("tabs_button 은 객체여야 함")
@@ -116,6 +119,8 @@ def tabs_button_patches(name: str, spec) -> list:
         if not isinstance(v, int) or isinstance(v, bool) or not MIN_SIZE <= v <= MAX_SIZE:
             raise PatchError("tabs_button.width·height 는 %d~%d 정수" % (MIN_SIZE, MAX_SIZE))
     var = "addonButton_" + name.replace("-", "_")
+    if TABS_BAR_ANCHOR in src:
+        return bar_item_patches(name, var, mod, label, icon, width, height)
     icon_js = ".child(svg(%s).size(14))" % json.dumps(icon) if icon else ""
     render = "\n".join([
         "    // [herdr-custom addon %s] .herdr-custom/addons/%s.json 의 tabs_button" % (name, name),
@@ -130,11 +135,24 @@ def tabs_button_patches(name: str, spec) -> list:
             (TABS_FILES_ANCHOR, "      .child(%s())\n" % var + TABS_FILES_ANCHOR)]
 
 
+def bar_item_patches(name: str, var: str, mod: str, label: str, icon, width: int, height: int) -> list:
+    """버튼 묶음 안 항목으로 — 아이콘이 없으면 이름을 늘 편다(접으면 빈 칸이 되므로)."""
+    item_var = var.replace("addonButton_", "addonItem_")
+    item = "\n".join([
+        "    // [herdr-custom addon %s] .herdr-custom/addons/%s.json 의 tabs_button" % (name, name),
+        "    const %s = { id: %s, label: %s, icon: %s, onClick: () => openOverlay({ mod: %s, kind: \"dialog\", width: %d, height: %d }) };"
+        % (item_var, json.dumps("addon-" + name), json.dumps(label, ensure_ascii=False), json.dumps(icon or None), json.dumps(mod), width, height),
+        "",
+    ])
+    return [(TABS_RENDER_ANCHOR, item + TABS_RENDER_ANCHOR),
+            (TABS_BAR_SLOT, "%s,\n        %s" % (item_var, TABS_BAR_SLOT))]
+
+
 def icon_exists(icon: str) -> bool:
     return os.path.exists(os.path.join(APP_HOME, *icon.split("/")))
 
 
-def patches_for(name: str, data: dict, clone: str) -> list:
+def patches_for(name: str, data: dict, clone: str, src: str = "") -> list:
     """이 덧붙이기가 이 복제본에 거는 패치(형식은 load 에서 이미 봄). 깔린 게 없어 못 걸면 PatchError."""
     out = []
     if clone == "my-tabs" and "tabs_button" in data:
@@ -143,7 +161,7 @@ def patches_for(name: str, data: dict, clone: str) -> list:
             raise PatchError("여는 mod(%s)가 없음 — 그 mod 를 깔면 버튼이 들어감" % spec["mod"])
         if spec.get("icon") and not icon_exists(spec["icon"]):
             raise PatchError("아이콘 파일이 없음: %s" % spec["icon"])
-        out += tabs_button_patches(name, spec)
+        out += tabs_button_patches(name, spec, src)
     return out + [tuple(p) for p in data.get("patches", {}).get(clone, [])]
 
 
@@ -160,7 +178,7 @@ def apply(src: str, clone: str) -> tuple:
         if data is None or not touches(data, clone):  # 못 읽은 파일은 addons_lines 가 한 번만 알린다
             continue
         try:
-            src = apply_patches(src, patches_for(name, data, clone), "%s(덧붙이기 %s)" % (clone, name))
+            src = apply_patches(src, patches_for(name, data, clone, src), "%s(덧붙이기 %s)" % (clone, name))
             report.append((name, ""))
         except PatchError as e:
             report.append((name, str(e.code if e.code is not None else e)))

@@ -176,3 +176,25 @@ def test_desired_clone_includes_addons(addon_dir, tmp_path, monkeypatch):
     assert "addonButton_my_popup" in new and "\r\n" in new  # 원본 줄바꿈(CRLF) 유지
     monkeypatch.setitem(patchlib.BUILDERS, "my-tabs", ("tabs", lambda s: s))
     assert patchlib.desired_clone_report("my-tabs") == [("my-popup", "")]
+
+
+def test_tabs_button_becomes_bar_item(addon_dir):
+    put(addon_dir, "my-popup", BUTTON)
+    src = FAKE_TABS.replace(tabs.FILES_BUTTON, tabs.BAR_ANCHOR + "\n        " + tabs.BAR_ADDONS + "\n      ]))")
+    out, report = addons.apply(src, "my-tabs")
+    assert report == [("my-popup", "")]
+    assert "addonItem_my_popup,\n        /*addons*/" in out
+    assert out.index("const addonItem_my_popup") < out.index("return h_flex().size_full()")
+    assert ".child(addonButton_my_popup())" not in out
+
+
+def test_two_bar_items_keep_file_order(addon_dir):
+    put(addon_dir, "a-one", BUTTON)
+    put(addon_dir, "b-two", BUTTON)
+    src = FAKE_TABS.replace(tabs.FILES_BUTTON, tabs.BAR_ANCHOR + "\n        " + tabs.BAR_ADDONS + "\n      ]))")
+    out, _ = addons.apply(src, "my-tabs")
+    assert out.index("addonItem_a_one,") < out.index("addonItem_b_two,") < out.index(tabs.BAR_ADDONS)
+
+
+def test_bar_anchors_match_addons():
+    assert addons.TABS_BAR_ANCHOR == tabs.BAR_ANCHOR and addons.TABS_BAR_SLOT == tabs.BAR_ADDONS

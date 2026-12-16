@@ -142,6 +142,117 @@ NAV_PATCHES = [
 ]
 
 
+# 우상단 버튼(Resume·Branch·덧붙인 버튼·Notes·Files·Changes)을 한 묶음으로: 평소엔 아이콘만, 켜진 칸·마우스를 올린 칸만
+# 이름이 펴진다. 켜진 패널 칸엔 바탕 알약이 미끄러져 간다. designbookmark 「Bottom Bar」 움직임을 앱 스프링으로 옮긴 것
+# (응답 주기 2π/√k, 감쇠비 c/(2√k)). 앱 스프링은 width·left·opacity 만 되므로 아이콘 튀기(scale)는 뺐다.
+# 덧붙이기(addons)의 tabs_button 은 BAR_ADDONS 자리에 항목으로 들어간다 — 그래서 이 패치는 늘 맨 마지막에 건다.
+CHANGES_BUTTON = '      .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))'
+NOTES_BUTTON = '      .child(panelButton("%s", "Notes", "mods/%s/notes.svg"))' % (NOTES_MOD, NOTES_MOD)
+RESUME_BUTTON = "      .child(resumeButton())"
+BRANCH_BUTTON = BRANCH_PATCHES[0][1][: -len(FILES_BUTTON)]  # Branch 패치가 Files 줄 앞에 넣은 줄들
+BAR_ANCHOR = "      .child(buttonBar(["  # addons.TABS_BAR_ANCHOR 와 같아야 함(테스트)
+BAR_ADDONS = "/*addons*/"  # addons.TABS_BAR_SLOT 과 같아야 함 — 덧붙인 버튼 항목이 이 앞에 차례로 들어간다
+PANEL_BUTTON_OLD = r'''    const panelButton = (id, label, icon) => {
+      const on = panel && !panel.hidden && body?.active === id;
+      return h_flex().id(`panel-${id}`).h(26).px(8).gap(5).flex_none().items_center().rounded(6)
+        .text_size(12).bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted)
+        .hover(s => s.bg(t.hover)).on_mouse_down("left", stop)
+        .on_click(() => {
+          if (on) run("layout.hide", { id: "panel" });
+          else { run("layout.select", { stack: "panel-body", child: id }); run("layout.show", { id: "panel" }); }
+        }).child(svg(icon).size(14)).child(label);
+    };'''
+BAR_JS = r'''// [herdr-custom button-bar] 우상단 버튼 묶음 — 켜진 칸·마우스 올린 칸만 이름이 펴지고, 켜진 패널 칸엔 알약이 따라간다
+const BAR_H = 26;
+const BAR_ICON = 14;
+const BAR_PAD = 8; // 버튼 좌우 여백
+const BAR_GAP = 2; // 버튼 사이
+const BAR_LABEL_GAP = 5; // 아이콘과 이름 사이
+const BAR_CHAR_W = 7; // 이름 너비를 재기 전 어림(글자당)
+const BAR_OPEN = { response: 363, damping: 0.75 }; // 이름 펴기·접기 — Bottom Bar 이름 스프링(stiffness 300, damping 26)
+const BAR_SLIDE = { response: 341, damping: 0.76 }; // 알약 따라가기 — Bottom Bar 알약 스프링(340, 28)
+
+'''
+BAR_RENDER = r'''    // [herdr-custom button-bar] items: { id, label, icon?, panel?(오른쪽 패널 칸 id), keep?(늘 이름), accent?, onClick? }
+    const panelOn = (id) => Boolean(panel && !panel.hidden && body?.active === id);
+    const buttonBar = (items) => {
+      const live = items.filter(Boolean);
+      const openW = (it) => this.barOpenW?.[it.label] ?? (it.icon ? BAR_LABEL_GAP : 0) + it.label.length * BAR_CHAR_W;
+      const state = live.map((it) => {
+        const on = Boolean(it.panel) && panelOn(it.panel);
+        return { it, on, open: on || it.keep || !it.icon || this.barHover === it.id };
+      });
+      let x = 0, lit = null;
+      for (const s of state) {
+        const w = BAR_PAD * 2 + (s.it.icon ? BAR_ICON : 0) + (s.open ? openW(s.it) : 0);
+        if (s.on) lit = { x, w };
+        x += w + BAR_GAP;
+      }
+      if (lit) this.barPill = lit; // 꺼질 땐 마지막 자리에서 흐려진다
+      const pill = this.barPill ?? { x: 0, w: 0 };
+      const hover = (id) => (on, cx) => {
+        const next = on ? id : this.barHover === id ? null : this.barHover;
+        if (next !== this.barHover) { this.barHover = next; cx.notify(); }
+      };
+      return h_flex().id("button-bar").relative().flex_none().h(BAR_H).gap(BAR_GAP).items_center()
+        .child(div().absolute().top(0).h(BAR_H).rounded(BAR_H / 2).bg(t.selected)
+          .left(pill.x).w(pill.w).opacity(lit ? 1 : 0)
+          .spring("left", BAR_SLIDE).spring("width", BAR_SLIDE).spring("opacity", BAR_OPEN))
+        .children(state.map(({ it, on, open }) => {
+          const hovered = this.barHover === it.id;
+          return h_flex().id(`bar-${it.id}`).h(BAR_H).px(BAR_PAD).flex_none().items_center().rounded(BAR_H / 2)
+            .text_size(12).text_color(it.accent ? t.accent : on || hovered ? t.foreground : t.muted)
+            .when(hovered && !on, (el) => el.bg(t.hover))
+            .on_hover(hover(it.id))
+            .on_mouse_down("left", stop)
+            .on_click(() => {
+              if (!it.panel) return it.onClick?.();
+              if (on) run("layout.hide", { id: "panel" });
+              else { run("layout.select", { stack: "panel-body", child: it.panel }); run("layout.show", { id: "panel" }); }
+            })
+            .when(Boolean(it.icon), (el) => el.child(svg(it.icon).size(BAR_ICON).flex_none()))
+            // 이름 칸: 접혀도 안의 글자는 제 너비 그대로(flex_none) 두고 잘라 보인다 — 그래야 접힌 채로도 너비를 잴 수 있다
+            .child(h_flex().h(BAR_H).flex_none().items_center().overflow_hidden().w(open ? openW(it) : 0).opacity(open ? 1 : 0)
+              .spring("width", BAR_OPEN).spring("opacity", BAR_OPEN)
+              .child(h_flex().h(BAR_H).flex_none().items_center().pl(it.icon ? BAR_LABEL_GAP : 0).whitespace_nowrap()
+                .on_size_change((size, cx) => {
+                  // 큰 값만 받는다: 부모가 좁혀 잰 값(접힌 채 0 근처)으로 줄어 이름이 안 펴지던 문제
+                  if (size.width <= (this.barOpenW?.[it.label] ?? 0) + 0.5) return;
+                  this.barOpenW = { ...this.barOpenW, [it.label]: size.width };
+                  cx.notify();
+                })
+                .child(it.label)));
+        }));
+    };'''
+
+
+def button_bar_patches(resume: bool, notes: bool, branch: bool) -> list:
+    items = []
+    if resume:
+        items.append('resumeCount ? { id: "resume", label: `Resume ${resumeCount}`, icon: "mods/%s/resume.svg", keep: true, accent: true, '
+                     'onClick: () => openOverlay({ mod: "%s", kind: "dialog", width: 600, height: Math.min(620, 200 + resumeCount * 56) }) } : '
+                     '{ id: "resume", label: "Resume", icon: "mods/%s/resume.svg", onClick: () => openOverlay({ mod: "%s", kind: "dialog", width: 600, height: 256 }) }'
+                     % (RESUME_MOD, RESUME_MOD, RESUME_MOD, RESUME_MOD))
+    if branch:
+        items.append('{ id: "branch", label: "Branch", icon: "mods/%s/branch.svg", onClick: () => openOverlay({ mod: "%s", kind: "dialog", width: 460, height: 150 }) }'
+                     % (BRANCH_MOD, BRANCH_MOD))
+    items.append(BAR_ADDONS)
+    if notes:
+        items.append('{ id: "notes", label: "Notes", icon: "mods/%s/notes.svg", panel: "%s" }' % (NOTES_MOD, NOTES_MOD))
+    items.append('enabled.includes("files") && { id: "files", label: "Files", icon: "mods/files/file.svg", panel: "files" }')
+    items.append('enabled.includes("changes") && { id: "changes", label: "Changes", icon: "mods/changes/changes.svg", panel: "changes" }')
+    bar = BAR_ANCHOR + NL + "".join("        %s,%s" % (i, NL) if i != BAR_ADDONS else "        %s%s" % (i, NL) for i in items) + "      ]))"
+    out = [("export default class Tabs extends View {", BAR_JS + "export default class Tabs extends View {"),
+           (PANEL_BUTTON_OLD, BAR_RENDER)]
+    if resume:
+        out.append((RESUME_BUTTON + NL, ""))
+    if notes:
+        out.append((NOTES_BUTTON + NL, ""))
+    if branch:
+        out.append((BRANCH_BUTTON, ""))
+    out.append((FILES_BUTTON + NL + CHANGES_BUTTON, bar))
+    return out
+
 def has_nav() -> bool:
     return os.path.exists(mod_js(NAV_MOD))
 
@@ -162,7 +273,7 @@ def has_resume() -> bool:
 def patches() -> list:
     return (PATCHES + (RESUME_PATCHES if has_resume() else [])
             + (NOTES_PATCHES if has_notes() else []) + (BRANCH_PATCHES if has_branch() else [])
-            + (NAV_PATCHES if has_nav() else []))
+            + (NAV_PATCHES if has_nav() else []) + button_bar_patches(has_resume(), has_notes(), has_branch()))
 
 
 def patched(src: str) -> str:
