@@ -30,6 +30,13 @@ SRC = "\n".join([
     "  init(_props, cx) {",
     "    this.migratingPins = new Set();",
     "  }",
+    "  track(list, now) {",
+    "    for (const a of list) {",
+    '      const s = a.status === "done" ? "idle" : a.status;',
+    "      if (this.changed[a.address]?.s === s) continue;",
+    "      this.changed[a.address] = { s, at: now };",
+    "    }",
+    "  }",
     "  since(a) {",
     "    return this.changed[a.address]?.at ?? 0;",
     "  }",
@@ -79,10 +86,13 @@ def js_fn(src: str, head: str) -> str:
 
 def test_apply_agents_adds_every_piece():
     out = row_info.apply_agents(SRC, "agents")
-    assert out.count(row_info.MARK) == 2  # 도우미 머리말 + shareSince 주석
+    assert out.count(row_info.MARK) == 4  # 도우미 머리말 + shareSince·sinceTick·track 주석
+    assert "cx.timer.every(SINCE_TICK_MS, () => this.sinceTick());" in out  # 안 보이는 칸에서도 기록
+    assert "this.changed[a.address] = { s, at: known ? appAt : now };" in out
+    assert "{ s, at: now }" not in out
     assert "const pic = mixed ? icon(a.program, 16, t.foreground) : spaceChip(t, a);" in out
     assert ".child(machine)))\n        .child(addressTag(t, a.address, a.status))" in out  # 기기 이름 바로 뒤
-    assert out.count("this.shareSince(list);") == 1  # 그릴 때마다 부르고, 안에서 바뀐 때만 쓴다
+    assert out.count("this.shareSince(list);") == 2  # 그릴 때마다 + sinceTick 에서 부르고, 안에서 바뀐 때만 쓴다
     assert "this.fitWant = this.contentHeight(groups, list, all, collapsed);" in out
     assert "cx.timer.every(FIT_TICK_MS, () => this.fitTick());" in out
     assert "height: %d, props: { sortMenu: true }" % row_info.SORT_MENU_H[1] in out
@@ -285,6 +295,50 @@ def test_fit_tick_waits_grows_at_once_and_shrinks_late():
         5, resize({"weight": 1}), None,
         5,
     ]
+
+
+@pytest.mark.skipif(not NODE, reason="node 없음")
+def test_track_prefers_app_since_and_timer_shares_while_hidden():
+    """늦게 발견한 변화도 앱 시각(a.since)으로, 같은 상태라도 앱 시각이 더 늦으면 고친다. sinceTick 은 render 없이 내놓는다."""
+    out = row_info.apply_agents(SRC, "agents")
+    track = re.search(r"  track\(list, now\) \{\n.*?\n  \}\n", out, re.S).group(0)
+    tick = re.search(r"  sinceTick\(\) \{\n.*?\n  \}\n", out, re.S).group(0)
+    share = re.search(r"  shareSince\(list\) \{\n.*?\n  \}\n", out, re.S).group(0)
+    since = re.search(r"  since\(a\) \{\n.*?\n  \}\n", out, re.S).group(0)
+    got = node("\n".join([
+        'const SINCE_KEY = "agent.since";',
+        "const store = {};",
+        "const setShared = (k, v) => { store[k] = v; };",
+        "let live = [];",
+        "const agents = () => live;",
+        "class Fake {",
+        "  constructor() { this.changed = { old: { s: 'idle', at: 1000 } }; this.sinceJson = null; }",
+        track, since, share, tick,
+        "}",
+        "const f = new Fake();",
+        "const now = 10_000_000;",
+        "const log = [];",
+        # 안 보는 사이 일하고 다시 쉼(앱 시각 9_000_000): 같은 idle 이어도 앱 시각으로 고친다
+        "f.track([{ address: 'old', status: 'idle', since: 9_000_000 }], now); log.push(f.changed.old);",
+        # 늦게 발견한 변화: now 가 아니라 앱 시각
+        "f.track([{ address: 'w', status: 'working', since: 5_000_000 }], now); log.push(f.changed.w);",
+        # 앱 시각을 모르면 now, 앞날 시각(기기 시계 차이)은 안 믿고 now
+        "f.track([{ address: 'n', status: 'idle', since: null }, { address: 'fut', status: 'blocked', since: now + 5000 }], now); log.push(f.changed.n, f.changed.fut);",
+        # 끝남을 봐서 쉬는 중(앱 시각 그대로): 다시 안 적는다
+        "f.track([{ address: 'w', status: 'done', since: 6_000_000 }], now); const doneAt = f.changed.w.at;",
+        "f.track([{ address: 'w', status: 'idle', since: 6_000_000 }], now + 1); log.push(doneAt, f.changed.w.at);",
+        # 타이머: render 없이 기록해 내놓는다
+        "live = [{ address: 'x', status: 'working', since: 7_000_000 }];",
+        "f.sinceTick(); log.push(store[SINCE_KEY]);",
+        "console.log(JSON.stringify(log));",
+    ]))
+    old, w, n, fut, done_at, after_look, shared = json.loads(got)
+    assert old == {"s": "idle", "at": 9_000_000}
+    assert w == {"s": "working", "at": 5_000_000}
+    assert n == {"s": "idle", "at": 10_000_000}
+    assert fut == {"s": "blocked", "at": 10_000_000}
+    assert done_at == after_look == 6_000_000
+    assert shared == {"x": 7_000_000}
 
 
 # ---- 실제 앱 원본(있을 때만) ----

@@ -3,12 +3,21 @@
   python -m pytest herdr-desktop/skills/herdr-custom/desktop/tests/test_sidebar_switch.py
 """
 import copy
+import json
 import os
+import re
+import shutil
+import subprocess
 import sys
+
+import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts"))
+import install_spaces_tree as spaces_tree  # noqa: E402
 import sidebar_switch as ss  # noqa: E402
+
+NODE = shutil.which("node")
 
 
 def block(i, mod, **extra):
@@ -80,3 +89,37 @@ def test_patches_are_unique_targets_and_card_shared():
     assert sum(ss.CARD_JS in new for _o, new in ss.AGENTS_PATCHES) == 1
     assert sum(ss.CARD_JS in new for _o, new in ss.SPACES_PATCHES) == 1
     assert "withCard(" in ss.CARD_JS and 'anchor("left_center")' in ss.CARD_JS
+
+
+def test_spaces_rows_take_since_from_since_of_which_also_reads_app_since():
+    """스위치가 켜지면 my-agents 는 stack 의 안 보이는 칸이라 공유값(agent.since)이 낡을 수 있다.
+    my-spaces 줄·카드의 지난 시간은 sinceOf 에서 오고, sinceOf 는 앱 값(a.since)도 본다(늦은 쪽)."""
+    spaces_rows = "".join(new for _o, new in ss.SPACES_PATCHES)
+    assert "rowCard(t, a, { name: nm, msg, since, now })" in spaces_rows  # 카드도 줄과 같은 since
+    assert "const since = this.sinceOf(a);" in spaces_tree.METHODS  # 줄의 since 는 sinceOf
+    method = re.search(r"  sinceOf\(a\) \{\n.*?\n  \}\n", spaces_tree.METHODS, re.S).group(0)
+    assert "Math.max(" in method and "a.since" in method
+
+
+@pytest.mark.skipif(not NODE, reason="node 없음")
+def test_since_of_uses_later_of_shared_and_app_since():
+    method = re.search(r"  sinceOf\(a\) \{\n.*?\n  \}\n", spaces_tree.METHODS, re.S).group(0)
+    script = "\n".join([
+        'const SINCE_KEY = "agent.since";',
+        "const store = { [SINCE_KEY]: { t5v: 1000, fresh: 9000 } };",
+        "const shared = (k) => store[k];",
+        "class Fake { constructor(on) { this.sharedMsgs = on; }",
+        method,
+        "}",
+        "const on = new Fake(true), off = new Fake(false);",
+        "console.log(JSON.stringify([",
+        "  on.sinceOf({ address: 't5v', since: 5000 }),",   # 공유값이 낡음(7d) → 앱 값
+        "  on.sinceOf({ address: 'fresh', since: 5000 }),",  # 공유값이 더 늦음 → 공유값
+        "  on.sinceOf({ address: 'fresh', since: null }),",  # 앱이 모름 → 공유값
+        "  on.sinceOf({ address: 'none', since: null }),",   # 둘 다 모름 → 0
+        "  off.sinceOf({ address: 'fresh', since: 5000 }),", # my-agents 가 레이아웃에 없음 → 앱 값만
+        "]));",
+    ])
+    r = subprocess.run([NODE, "--input-type=module", "-e", script], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == [5000, 9000, 9000, 0, 5000]

@@ -74,6 +74,7 @@
 - 알약 움직임: 앱 `.spring("left", {response: 363, damping: 0.58})` — designbookmark Segmented control 스프링(stiffness 300, damping 20)을 응답 주기 2π/√k·감쇠비 c/(2√k)로 옮긴 값. 확인 필요 숫자는 `.loop("opacity")`(타이머 안 씀).
 - my-agents/my-spaces 패치는 **늘 넣고** 런타임에 `switchOn()`(레이아웃에 `"sidebar-switch"` 글자가 있나)으로 가른다 — 스위치가 없으면 예전과 똑같다. 늘 켜지는 고침: 프로그램이 섞여도 공간 칩(예전엔 Claude+Codex 가 섞이면 칩 대신 아이콘이라 공간이 안 보였다), 원격 기기 글자 → server 아이콘.
 - 최근 칸: my-agents 가 `focused().agent` 가 바뀔 때 localStorage `seenAt` 에 시각을 적는다. **최근 칸에 들어올 때만 순서를 정하고**(`recentOrder`), 보는 동안 눌러도 안 바뀐다(사용자 요청 12-16 — 누를 때마다 위로 튀어 불편). 새 세션은 맨 위.
+- **지난 시간(0.23.1 고침)**: stack 의 안 보이는 칸은 render 가 안 돈다(앱 AGENTS.md: 한 번 보인 칸은 숨어도 살아 있고 **타이머는 돈다**, 단 **처음 보이기 전엔 시작도 안 한다**). 예전엔 my-agents 가 render 안에서만 `track`·`shareSince` 를 해서, 「공간」만 보는 동안 `agent.since` 가 멈춰 방금 일한 세션이 7d 로 보였다. 고침 셋: ① my-agents `sinceTick`(2.5초 타이머)이 render 밖에서도 기록 ② my-spaces `sinceOf` = max(공유값, 앱 `a.since`) — my-agents 가 아직 시작 안 했어도 맞다 ③ `track` 이 늦게 발견한 변화에 now 대신 앱 `a.since` 를 적고, 같은 상태라도 앱 시각이 더 늦으면(안 보는 사이 일하고 다시 쉼) 고친다(앞날 시각은 기기 시계 차이라 무시). 모두 `row_info.py`·`install_spaces_tree.py`.
 - 툴팁: `HoverCard.new(id).trigger(줄).content(카드).anchor("left_center")` — 사이드바 오른쪽에 뜬다(12-16 실측). 카드 notes 진행은 `~/.claude/notes-data`(tower_cli.notes_progress 와 같은 규칙), 컨텍스트는 `~/.claude/tower-data/ctx/<세션>.json`(Tower 상태줄 기록 — Tower 가 없으면 줄이 빠짐). 이 PC Claude 세션만, 10초 캐시, 줄에 마우스가 들어올 때 읽는다.
 
 ## 지금 하는 일(status.msg) 나눠 쓰기

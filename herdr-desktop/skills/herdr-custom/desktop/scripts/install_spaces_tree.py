@@ -198,9 +198,12 @@ METHODS = r'''
     return this.snap().bySpace.get(w.id) ?? [];
   }
 
-  // 상태가 바뀐 시각(ms). my-agents 가 있으면 그쪽 값(두 목록이 같은 시간을 보이게), 없으면 앱이 주는 값. 모르면 0.
+  // 상태가 바뀐 시각(ms). my-agents 가 내놓은 값(두 목록이 같은 시간을 보이게)과 앱이 주는 값 중 늦은 쪽. 모르면 0.
+  // 공유값은 my-agents 가 안 보이는 칸(사이드바 스위치의 stack)에 있거나 아직 안 켜졌으면 낡는다 — 앱 값이 더 늦으면 그쪽이 맞다
+  // (앱 since 는 앱이 직접 관리: 모르면 null, 끝남을 봐서 쉬는 중이 돼도 그대로).
   sinceOf(a) {
-    return (this.sharedMsgs && (shared(SINCE_KEY) ?? {})[a.address]) || a.since || 0;
+    const mine = this.sharedMsgs ? Number((shared(SINCE_KEY) ?? {})[a.address]) || 0 : 0;
+    return Math.max(mine, Number(a.since) || 0);
   }
 
   // 접힌 공간 줄 오른쪽: 그 안에서 가장 급한 상태 + 세션 수

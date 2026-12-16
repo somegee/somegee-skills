@@ -66,6 +66,8 @@ AGENTS_JS = NL.join([
     "const FIT_MAX_RATIO = 0.5; // 두 목록 높이 합의 이만큼까지만 쓴다",
     "const FIT_FALLBACK_MAX = 420; // 위 목록 높이를 모를 때의 한도",
     "const FIT_PAD = 10; // 마지막 줄 아래 여백",
+    "// 지난 시간 기록 — render 가 안 돌 때(사이드바 스위치로 stack 의 안 보이는 칸)도 이 간격으로 상태 변화를 적어 내놓는다",
+    "const SINCE_TICK_MS = 2500;",
     "// 줄 높이 — 아래 render 가 그리는 숫자와 같아야 한다",
     "const FIT_H = { head: 41, group: 30, row: 30, doing: 44, sub: 26, rail: 26, railFoot: 28, empty: 64 };",
     "function findMod(node, mod) {",
@@ -95,6 +97,14 @@ METHODS_JS = NL.join([
     "    if (json === this.sinceJson) return; // 바뀔 때만 쓴다(쓰면 모든 mod 가 다시 그린다)",
     "    this.sinceJson = json;",
     "    setShared(SINCE_KEY, JSON.parse(json));",
+    "  }",
+    "",
+    "  // " + MARK + " render 밖에서도 기록한다 — 안 보이는 칸(stack 의 다른 칸·숨긴 칸)은 render 가 안 돌지만 타이머는 돈다(AGENTS.md).",
+    "  // 이게 없으면 「공간」 화면만 보는 동안 my-spaces 가 멈춘 agent.since 를 쓴다(방금 일한 세션이 7d).",
+    "  sinceTick() {",
+    "    const list = agents();",
+    "    this.track(list, Date.now());",
+    "    this.shareSince(list);",
     "  }",
     "",
     "  // 줄 높이 합. collapsed: 좁힌 사이드바",
@@ -163,6 +173,21 @@ SORT_END = '.when(s.id === on, (el) => el.child(svg("mods/workspace-chrome/check
 SORT_OPEN = 'openOverlay({ mod: "agents", kind: "popup", width: 200, height: %d, props: { sortMenu: true } })'
 SORT_MENU_H = (140, 185)  # 원래 높이 → 한 줄(구분선 + 31px) 더한 높이
 
+# track(): 상태가 바뀐 시각은 앱이 주는 a.since 를 먼저 쓴다. 늦게 발견했다고 now 를 적으면
+# 「상태」 화면으로 돌아온 순간 오래전에 바뀐 세션까지 <1m 로 보인다. 같은 상태로 보여도 앱 시각이 더 늦으면
+# (안 보는 사이 일하고 다시 쉼 — 끝남·쉬는 중은 한 상태로 친다) 그 시각으로 고친다. 앞날 시각은 기기 시계 차이라 안 믿는다.
+TRACK_OLD = ("      if (this.changed[a.address]?.s === s) continue;" + NL
+             + "      this.changed[a.address] = { s, at: now };" + NL)
+TRACK_NEW = NL.join([
+    "      // " + MARK + " 앱 시각(a.since)이 있으면 그 시각으로 — 늦게 발견해도 '방금'으로 적지 않는다",
+    "      const appAt = Number(a.since) || 0;",
+    "      const known = appAt > 0 && appAt <= now;",
+    "      const old = this.changed[a.address];",
+    "      if (old?.s === s && !(known && appAt > old.at)) continue;",
+    "      this.changed[a.address] = { s, at: known ? appAt : now };",
+    "",
+])
+
 AGENTS_PATCHES = [
     # 공간 색 칩: 프로그램이 하나뿐이면(보통 전부 Claude) 아이콘 자리에 공간 칩
     ("    setAgentOrder(list.map((a) => a.address));" + NL,
@@ -184,9 +209,11 @@ AGENTS_PATCHES = [
      + "    this.ownH = 0; // 이 칸의 실제 높이" + NL
      + "    this.fitTotal = -1; // 지난 박자에 본 두 목록 높이 합" + NL
      + "    this.shrinkTicks = 0; // 줄어든 높이가 이어진 박자 수" + NL
-     + "    cx.timer.every(FIT_TICK_MS, () => this.fitTick());" + NL),
+     + "    cx.timer.every(FIT_TICK_MS, () => this.fitTick());" + NL
+     + "    cx.timer.every(SINCE_TICK_MS, () => this.sinceTick());" + NL),
     ("    this.track(list, now);" + NL, "    this.track(list, now);" + NL + "    this.shareSince(list);" + NL),
     ("  since(a) {" + NL + "    return this.changed[a.address]?.at ?? 0;" + NL + "  }" + NL, METHODS_JS),
+    (TRACK_OLD, TRACK_NEW),
     ("    const rows = collapsed" + NL + "      ? list.flatMap(withKids)" + NL
      + "      : groups.flatMap((g) => [header(g), ...(this.folded.has(g.id) ? [] : g.members.flatMap(withKids))]);" + NL,
      "    const rows = collapsed" + NL + "      ? list.flatMap(withKids)" + NL
@@ -201,7 +228,7 @@ AGENTS_PATCHES = [
     (SORT_OPEN % SORT_MENU_H[0], SORT_OPEN % SORT_MENU_H[1]),
 ]
 
-NEEDED = ("shared", "setShared", "run", "layout", "settings", "closeOverlay", "props")
+NEEDED = ("agents", "shared", "setShared", "run", "layout", "settings", "closeOverlay", "props")
 
 
 def apply_agents(src: str, label: str) -> str:
