@@ -5,6 +5,7 @@
   [stack sidebar-stack: my-spaces | my-agents — 스위치가 layout.select 로 하나만 보인다]
 - 스위치 mod 는 assets/sidebar-switch(고른 칸·거르기를 shared sidebar.view/machine/busy 로 내놓음).
 - 상태 칸 = my-agents Priority(묶음 이름 한글), 최근 칸 = 마지막으로 본 순서(보는 동안은 순서 고정, 다른 칸 갔다 오면 다시 정렬).
+  본 시각·칸 고른 때는 늘 보이는 스위치 mod 가 shared sidebar.seenAt·sidebar.viewAt 으로 적는다(0.24.2).
 - 두 목록의 세션 줄에 마우스를 올리면 사이드바 오른쪽에 카드(HoverCard): 공간·기기·주소·에이전트·상태·하는 일·notes 진행·컨텍스트.
   notes 는 ~/.claude/notes-data, 컨텍스트는 상태줄 기록 ~/.claude/herdr-data/ctx (이 PC Claude 세션만).
 - 스위치가 레이아웃에 없으면 패치한 코드는 예전과 똑같이 돈다(switchOn() 으로 가름). 그래서 패치는 늘 넣는다.
@@ -122,11 +123,6 @@ function find(node, id) {'''),
 const RECENT_SORT = { id: "recent", label: "Recent", icon: "clock" };
 const SECTION_KO = { 4: "확인 필요", 3: "끝남", 2: "작업 중", 1: "쉬는 중" };
 const sortOf = () => (switchOn() ? (shared("sidebar.view") === "recent" ? RECENT_SORT : SORTS[0]) : SORTS.find((s) => s.id === shared("agents.sort")) ?? SORTS[0]);'''),
-    (r'''    this.track(list, now);
-''',
-     r'''    this.track(list, now);
-    this.noteSeen(shown, now);
-'''),
     (r'''    list = list.filter((a) => a.pinned || !nested.has(a.address));
 ''',
      r'''    list = list.filter((a) => a.pinned || !nested.has(a.address));
@@ -134,10 +130,15 @@ const sortOf = () => (switchOn() ? (shared("sidebar.view") === "recent" ? RECENT
     if (sw) list = list.filter((a) => passMachine(swMachine(a.address)) && !(busyOnly() && a.status === "idle" && !a.focused));
 '''),
     (r'''    if (byPriority) list = [...list].sort(''',
-     r'''    // [sidebar-switch] 최근 칸: 들어올 때 한 번만 순서를 정하고, 보는 동안은 눌러도 순서가 안 바뀐다(새 세션만 맨 위)
+     r'''    // [sidebar-switch] 최근 칸: 들어올 때 한 번만 순서를 정하고, 보는 동안은 눌러도 순서가 안 바뀐다(새 세션만 맨 위).
+    // 본 시각(sidebar.seenAt)과 칸을 고른 때(sidebar.viewAt)는 늘 보이는 스위치 mod 가 적는다 —
+    // 공간 칸을 보는 동안 이 mod 는 숨어 render 가 안 돌아서, 여기서 적거나 lastSort 로 재면 놓친다.
     if (sort.id === "recent") {
-      if (this.lastSort !== "recent" || !this.recentOrder) {
-        this.recentOrder = [...list].sort((x, y) => (this.seenAt?.[y.address] ?? 0) - (this.seenAt?.[x.address] ?? 0) || this.since(y) - this.since(x)).map((a) => a.address);
+      const viewAt = shared("sidebar.viewAt") ?? 0;
+      if (this.lastSort !== "recent" || !this.recentOrder || this.recentAt !== viewAt) {
+        this.recentAt = viewAt;
+        const seen = shared("sidebar.seenAt") ?? {};
+        this.recentOrder = [...list].sort((x, y) => (seen[y.address] ?? 0) - (seen[x.address] ?? 0) || this.since(y) - this.since(x)).map((a) => a.address);
       }
       const pos = new Map(this.recentOrder.map((addr, i) => [addr, i]));
       list = [...list].sort((x, y) => (pos.get(x.address) ?? -1) - (pos.get(y.address) ?? -1));
@@ -190,19 +191,6 @@ const sortOf = () => (switchOn() ? (shared("sidebar.view") === "recent" ? RECENT
     if (!node?.id) return;''',
      r'''    const node = findMod(layout(), "my-agents");
     if (!node?.id || switchOn()) return; // [sidebar-switch] stack 안에선 높이 맞춤이 뜻이 없다'''),
-    (r'''  rank(a) {''',
-     r'''  // [sidebar-switch] 세션을 마지막으로 본 시각(최근 칸 정렬) — 이 화면의 localStorage
-  noteSeen(shown, now) {
-    if (!this.seenAt) {
-      try { this.seenAt = JSON.parse(localStorage.getItem("seenAt") ?? "{}") ?? {}; } catch { this.seenAt = {}; }
-    }
-    if (!shown || shown === this.lastShown) return;
-    this.lastShown = shown;
-    this.seenAt = { ...this.seenAt, [shown]: now };
-    localStorage.setItem("seenAt", JSON.stringify(this.seenAt));
-  }
-
-  rank(a) {'''),
 ]
 
 SPACES_PATCHES = [

@@ -3,10 +3,13 @@
 //   sidebar.view    "spaces" | "status" | "recent"  — my-agents 가 상태/최근 정렬을 여기서 읽는다
 //   sidebar.machine "all" | "local" | <기기 이름>    — my-spaces·my-agents 가 거른다
 //   sidebar.busy    true 면 쉬는 세션·공간을 숨긴다
+//   sidebar.seenAt  { 세션 주소: 마지막으로 본 시각 } — my-agents 최근 칸 정렬
+//   sidebar.viewAt  칸을 고른 시각 — my-agents 가 바뀐 걸 보면 최근 칸 순서를 다시 정한다
+// 두 값은 여기서 적는다: my-agents 는 공간 칸을 보는 동안 숨어 render 가 안 돌아 놓친다.
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import * as herdrApi from "herdr";
-import { agents, machines, layout, run, shared, setShared, theme, nextCommand } from "herdr";
+import { agents, machines, layout, run, shared, setShared, theme, nextCommand, focused } from "herdr";
 
 const checking = typeof herdrApi.checking === "function" ? herdrApi.checking : () => false;
 
@@ -18,6 +21,11 @@ const VIEWS = [
 const VIEW_KEY = "sidebar.view";
 const MACHINE_KEY = "sidebar.machine";
 const BUSY_KEY = "sidebar.busy";
+const SEEN_KEY = "sidebar.seenAt";
+const VIEW_AT_KEY = "sidebar.viewAt";
+const SEEN_STORE = "seenAt"; // localStorage 이름
+const SEEN_POLL_MS = 1000; // 지금 보는 세션을 확인하는 간격
+const SEEN_MAX = 300; // 기억할 세션 수(오래 안 본 것부터 버림)
 const STACK_ID = "sidebar-stack";
 const SPACES_MODS = ["my-spaces", "spaces"];
 const AGENTS_MODS = ["my-agents", "agents"];
@@ -53,6 +61,7 @@ function currentView() {
 
 function select(view) {
   setShared(VIEW_KEY, view);
+  setShared(VIEW_AT_KEY, Date.now());
   const child = childFor(view);
   const stack = find(layout(), STACK_ID);
   if (child && stack?.active !== child) run("layout.select", { stack: STACK_ID, child });
@@ -63,6 +72,7 @@ export default class SidebarSwitch extends View {
     this.w = 0;
     if (checking()) return;
     select(currentView()); // 앱을 다시 켰을 때 stack 이 고른 칸과 다르면 맞춘다
+    this.trackSeen(cx);
     cx.spawn(async () => {
       for (;;) {
         const c = await nextCommand();
@@ -72,6 +82,26 @@ export default class SidebarSwitch extends View {
         } else if (VIEWS.some((x) => x.id === c)) select(c);
       }
     });
+  }
+
+  // 지금 보는 세션이 바뀌면 그 시각을 적는다(어느 칸을 보든)
+  trackSeen(cx) {
+    let seen = {};
+    try { seen = JSON.parse(localStorage.getItem(SEEN_STORE) ?? "{}") ?? {}; } catch { seen = {}; }
+    setShared(SEEN_KEY, seen);
+    let last = null;
+    const tick = () => {
+      const shown = focused()?.agent;
+      if (!shown || shown === last) return;
+      last = shown;
+      const kept = Object.entries({ ...(shared(SEEN_KEY) ?? {}), [shown]: Date.now() })
+        .sort((a, b) => b[1] - a[1]).slice(0, SEEN_MAX);
+      const next = Object.fromEntries(kept);
+      setShared(SEEN_KEY, next);
+      localStorage.setItem(SEEN_STORE, JSON.stringify(next));
+    };
+    tick();
+    cx.timer.every(SEEN_POLL_MS, () => tick());
   }
 
   pill(t, id, label, on, onClick) {
