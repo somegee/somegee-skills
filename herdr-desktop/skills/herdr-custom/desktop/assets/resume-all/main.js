@@ -107,14 +107,14 @@ export default class ResumeAll extends View {
     cx.spawn(async (cx) => {
       try {
         const script = `${appHome()}\\mods\\resume-all\\read_sessions.ps1`;
-        const arg = this.rows.filter(r => r.agent !== "codex").map((r) => `${r.session}:${r.project}`).join(",");
+        const arg = this.rows.map((r) => `${r.session}:${r.agent === "codex" ? "@codex" : r.project}`).join(",");
         const res = !arg ? {code: 0, stdout: "[]"} : await exec("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-In", arg], { timeout: READ_TIMEOUT_MS });
         const list = JSON.parse(res.stdout.trim() || "[]");
         const by = new Map((Array.isArray(list) ? list : [list]).map((i) => [i.s, i]));
         for (const r of this.rows) {
-          r.info = r.agent === "codex" ? {found: true, title: "Codex"} : by.get(r.session) ?? { found: false };
+          r.info = by.get(r.session) ?? { found: false };
           r.time = when(r.info.last) ?? when(r.info.mtime);
-          if (r.info.found && !r.info.error) this.checked.add(r.address);
+          if (r.agent !== "codex" && r.info.found && !r.info.error) this.checked.add(r.address);
         }
         this.rows.sort((a, b) => (b.time?.ms ?? 0) - (a.time?.ms ?? 0));
         if (res.code !== 0) this.error = (res.stderr || "기록 읽기 실패").trim().slice(0, 200);
@@ -197,6 +197,7 @@ export default class ResumeAll extends View {
     const detail = this.loading ? "기록 읽는 중…"
       : !r.info?.found ? "대화 기록 없음 — 이어할 수 없음"
       : r.info.error ? `기록 읽기 오류 — ${r.info.error}`
+      : r.agent === "codex" ? "Codex · 직접 선택하여 이어하기"
       : r.time ? `마지막 답변 ${r.time.text} · ${r.time.ago}` : "답변 기록 없음";
     return h_flex().id(`row-${r.address}`).min_h(48).px(10).py(6).gap(10).items_center().rounded(7).flex_none()
       .when(usable && !this.sending, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)))

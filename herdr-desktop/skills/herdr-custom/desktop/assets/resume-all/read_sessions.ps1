@@ -30,6 +30,14 @@ $modeRe = New-Object System.Text.RegularExpressions.Regex('"permissionMode":"([A
 $out = @()
 foreach ($it in $items) {
   $s = [string]$it.s; $p = [string]$it.p
+  if ($s -match $idRe -and $p -eq '@codex') {
+    $root = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }
+    $pattern = Join-Path $root "sessions\*\*\*\rollout-*-$s.jsonl"
+    $record = Get-Item -Path $pattern -ErrorAction SilentlyContinue |
+      Where-Object { !$_.PSIsContainer -and $_.Length -gt 0 } | Select-Object -First 1
+    $out += [pscustomobject]@{ s = $s; found = ($null -ne $record) }
+    continue
+  }
   if ($s -notmatch $idRe -or $p -notmatch $projRe) { $out += [pscustomobject]@{ s = $s; found = $false }; continue }
   $file = $null
   foreach ($r in $roots) {
