@@ -33,7 +33,7 @@ const WARN = "#e5a50a";
 export function resumableTerminals() {
   const shown = new Set(panes().filter((p) => p.terminal).map((p) => p.terminal));
   return terminals().filter((t) => t.state === "live" && !String(t.address).includes("/") && !t.status && !t.program?.agent
-    && SESSION_RE.test(t.labels?.["claude.session"] ?? "") && PROJECT_RE.test(t.labels?.["claude.project"] ?? "")
+    && (SESSION_RE.test(t.labels?.["codex.session"] ?? "") || (SESSION_RE.test(t.labels?.["claude.session"] ?? "") && PROJECT_RE.test(t.labels?.["claude.project"] ?? "")))
     && shown.has(t.address));
 }
 
@@ -45,7 +45,8 @@ function candidates() {
     const p = paneOf.get(t.address), where = tabOf.get(p?.tab);
     return {
       address: t.address,
-      session: t.labels["claude.session"],
+      agent: SESSION_RE.test(t.labels["codex.session"] ?? "") ? "codex" : "claude",
+      session: SESSION_RE.test(t.labels["codex.session"] ?? "") ? t.labels["codex.session"] : t.labels["claude.session"],
       project: t.labels["claude.project"],
       shell: String(t.argv?.[0] ?? ""),
       cwd: p?.cwd ?? t.cwd ?? null,
@@ -66,6 +67,7 @@ const isCmd = (shell) => /(^|[\\/])cmd(\.exe)?$/i.test(shell);
 
 // 이 셸에 입력할 한 줄. 세션 기록 폴더(claude.project)와 맞는 폴더에서 이어야 claude 가 기록을 찾는다.
 export function resumeLine(row) {
+  if (row.agent === "codex") return `codex --no-daemon resume ${row.session}`;
   const info = row.info ?? {};
   const want = [row.cwd, info.cwd].find((f) => f && slug(f) === row.project) ?? info.cwd ?? null;
   let cd = "";
@@ -105,12 +107,12 @@ export default class ResumeAll extends View {
     cx.spawn(async (cx) => {
       try {
         const script = `${appHome()}\\mods\\resume-all\\read_sessions.ps1`;
-        const arg = this.rows.map((r) => `${r.session}:${r.project}`).join(",");
-        const res = await exec("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-In", arg], { timeout: READ_TIMEOUT_MS });
+        const arg = this.rows.filter(r => r.agent !== "codex").map((r) => `${r.session}:${r.project}`).join(",");
+        const res = !arg ? {code: 0, stdout: "[]"} : await exec("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-In", arg], { timeout: READ_TIMEOUT_MS });
         const list = JSON.parse(res.stdout.trim() || "[]");
         const by = new Map((Array.isArray(list) ? list : [list]).map((i) => [i.s, i]));
         for (const r of this.rows) {
-          r.info = by.get(r.session) ?? { found: false };
+          r.info = r.agent === "codex" ? {found: true, title: "Codex"} : by.get(r.session) ?? { found: false };
           r.time = when(r.info.last) ?? when(r.info.mtime);
           if (r.info.found && !r.info.error) this.checked.add(r.address);
         }
@@ -167,7 +169,7 @@ export default class ResumeAll extends View {
     cx.spawn(async (cx) => {
       let failed = null;
       try {
-        const res = await hc(forgetArgs(r.address));
+        const res = await hc(r.agent === "codex" ? ["label", r.address, "codex.session="] : forgetArgs(r.address));
         if (res.code !== 0) failed = (res.stderr || res.stdout || `종료 코드 ${res.code}`).trim().slice(0, 120);
       } catch (e) { failed = String(e?.message ?? e).slice(0, 120); }
       this.forgetting.delete(r.address);
@@ -245,8 +247,8 @@ export default class ResumeAll extends View {
         .child(div().flex_1().text_size(15).font_semibold().text_color(t.foreground).child("종료된 Claude 세션 이어하기"))
         .child(div().text_size(11).text_color(t.dim).child("Esc")))
       .child(div().text_size(12).text_color(t.muted).child(this.rows.length
-        ? "재부팅 등으로 셸만 남은 탭입니다. 이어할 세션을 고르면 각 탭에서 claude --resume 을 실행합니다. 일부러 끈 세션은 '삭제'로 목록에서 뺍니다(탭·대화 기록은 남음)."
-        : "이어할 세션이 없습니다. (claude 가 꺼지고 셸만 남은 탭이 없음)"))
+        ? "재부팅 등으로 셸만 남은 탭입니다. 이어할 세션을 고르면 각 탭에서 해당 에이전트의 이어하기를 실행합니다. 일부러 끈 세션은 '삭제'로 목록에서 뺍니다(탭·대화 기록은 남음)."
+        : "이어할 세션이 없습니다. (에이전트가 꺼지고 셸만 남은 탭이 없음)"))
       .when(Boolean(this.error), (el) => el.child(div().text_size(11.5).text_color(WARN).child(this.error)))
       .child(v_flex().flex_1().min_h(0).gap(2).overflow_y_scrollbar().children(this.rows.map((r) => this.row(r))))
       .child(h_flex().items_center().gap(8).text_size(12)

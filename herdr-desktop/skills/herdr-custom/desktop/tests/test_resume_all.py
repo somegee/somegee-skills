@@ -206,3 +206,8 @@ def test_no_named_import_of_0116_only_exports():
                 names = {n.strip().split(" as ")[0] for n in m.group(1).split(",") if n.strip()}
                 bad += [f"{os.path.relpath(path, assets)}: {n}" for n in names & APP_0116_ONLY]
     assert not bad, bad
+
+@pytest.mark.skipif(not NODE, reason="node required")
+def test_codex_resume():
+    script = resume_line_js() + f"\nconsole.log(resumeLine({{agent:'codex',session:'{SID}'}}))"
+    assert subprocess.check_output([NODE, "-e", script], text=True).strip() == f"codex --no-daemon resume {SID}"

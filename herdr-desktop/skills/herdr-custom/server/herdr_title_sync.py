@@ -38,7 +38,7 @@ APP_DOC = "herdr-app"
 CHECK_SECONDS = 3.0
 HC_TIMEOUT_SECONDS = 15.0
 CLAUDE_APP = "claude-code"
-IGNORED_TITLES = frozenset({"", "claude code", "claude"})
+IGNORED_TITLES = frozenset({"", "claude code", "claude", "codex"})
 MAX_TITLE_CHARS = 80
 # Claude 가 제목 앞에 붙이는 진행 표시(✳, 점자 스피너 등)
 LEADING_MARKS = re.compile(r"^[^\w]+", re.UNICODE)
@@ -80,7 +80,7 @@ def claude_titles(terminals: list[dict[str, Any]]) -> dict[str, str]:
     for t in terminals:
         status = t.get("status")
         app = status.get("app") if isinstance(status, dict) else None
-        if t.get("state") == "live" and app == CLAUDE_APP and isinstance(t.get("address"), str):
+        if t.get("state") == "live" and app in (CLAUDE_APP, "codex") and isinstance(t.get("address"), str):
             out[t["address"]] = clean_title(t.get("title"))
     return out
 

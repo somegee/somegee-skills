@@ -188,15 +188,16 @@ export default class ClaudeBranch extends View {
     cx.spawn(async (cx) => {
       try {
         const info = await terminalInfo(target.address);
-        const session = target.session ?? info.labels?.["claude.session"];
+        const codex = info.status?.app === "codex";
+        const session = codex ? info.labels?.["codex.session"] : info.labels?.["claude.session"] ?? target.session;
         if (!session || !SESSION_RE.test(session)) {
-          throw new Error("이 탭엔 Claude 세션 이름표가 없습니다. (이 탭에서 claude 를 다시 켜면 붙습니다)");
+          throw new Error("세션 이름표가 없습니다. 첫 메시지를 보내고 다시 시도하세요.");
         }
-        let fg = info.foreground ?? null;
-        if (!isClaudeProcess(fg)) fg = (await claudeUnder(fg ?? info, target.machine).catch(() => null)) ?? fg;
-        if (!isClaudeProcess(fg)) throw new Error("이 탭에서 Claude 가 돌고 있지 않습니다. claude 를 켠 탭에서 누르세요.");
+        let fg = codex ? (info.foreground ?? info) : info.foreground ?? null;
+        if (!codex && !isClaudeProcess(fg)) fg = (await claudeUnder(fg ?? info, target.machine).catch(() => null)) ?? fg;
+        if (!codex && !isClaudeProcess(fg)) throw new Error("이 탭에서 Claude 가 돌고 있지 않습니다. claude 를 켠 탭에서 누르세요.");
         const name = branchName(baseTitle(info.title) ?? baseTitle(target.tabName), takenNames());
-        const args = { argv: branchArgv(session, fg.argv, name), focus: true };
+        const args = { argv: codex ? ["codex", "--no-daemon", "fork", session] : branchArgv(session, fg.argv, name), focus: true };
         const folder = fg.cwd || target.cwd;
         if (folder) args.folder = folder;
         if (target.space) args.space = target.space;

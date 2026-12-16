@@ -83,7 +83,7 @@ RESUME_JS = NL.join([
     "function resumableCount() {",
     "  const shown = new Set(panes().filter((p) => p.terminal).map((p) => p.terminal));",
     '  return terminals().filter((t) => t.state === "live" && !String(t.address).includes("/") && !t.status && !t.program?.agent',
-    '    && RESUME_SESSION_RE.test(t.labels?.["claude.session"] ?? "") && RESUME_PROJECT_RE.test(t.labels?.["claude.project"] ?? "")',
+    '    && (RESUME_SESSION_RE.test(t.labels?.["codex.session"] ?? "") || (RESUME_SESSION_RE.test(t.labels?.["claude.session"] ?? "") && RESUME_PROJECT_RE.test(t.labels?.["claude.project"] ?? "")))',
     "    && shown.has(t.address)).length;",
     "}",
     "",

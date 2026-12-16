@@ -4,7 +4,7 @@ import { View, div } from "gpui-kit";
 import { panes, spaces, run } from "herdr";
 
 const CHECK_MS = 2000;
-const IGNORED = new Set(["", "claude code", "claude"]);
+const IGNORED = new Set(["", "claude code", "claude", "codex"]);
 // Claude가 제목 앞에 붙이는 진행 표시(✳, 점자 스피너 등)를 떼어 낸다.
 const LEADING_MARKS = /^[^\p{L}\p{N}]+/u;
 
@@ -29,7 +29,7 @@ export default class TitleSync extends View {
     const tabs = this.tabsById();
     const claudeByTab = new Map();
     for (const p of panes()) {
-      if (!p.terminal || p.app !== "claude-code") continue;
+      if (!p.terminal || !["claude-code", "codex"].includes(p.app)) continue;
       const list = claudeByTab.get(p.tab) ?? [];
       list.push(p);
       claudeByTab.set(p.tab, list);
