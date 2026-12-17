@@ -26,13 +26,13 @@ TAGS_JS = r'''
 // 주소는 중립색으로 고정하고 상태는 옆의 시간 태그에만 표시한다.
 const SESSION_TAG_WIDTH = 34;
 // Native text frames: one cycle every two seconds, only while visible.
-const NOW_PERIOD = 2000;
-const NOW_STEPS = 24; // 현재 UI 글꼴에서 now와 한 칸의 합은 가는 공백 24개 폭이다.
-const NOW_FRAMES = Array.from({length: NOW_STEPS}, (_, i) => "\u200a".repeat(NOW_STEPS-i) + "now\u2003now\u2003now");
-function flowingNow() {
+const WORKING_PERIOD = 2000;
+const WORKING_STEPS = 39; // working과 한 칸을 합친 폭을 가는 공백으로 나눠 이동한다.
+const WORKING_FRAMES = Array.from({length: WORKING_STEPS}, (_, i) => "\u200a".repeat(WORKING_STEPS-i) + "working\u2003working\u2003working");
+function flowingWorking() {
   return div().relative().w(30).h(14).overflow_hidden().child(
-    div().absolute().left(-30).top(0).w(128).h(14).flex().items_center()
-      .whitespace_nowrap().frames(NOW_FRAMES, Math.round(NOW_PERIOD / NOW_FRAMES.length)));
+    div().absolute().left(-49).top(0).w(210).h(14).flex().items_center()
+      .whitespace_nowrap().frames(WORKING_FRAMES, Math.round(WORKING_PERIOD / WORKING_FRAMES.length)));
 }
 const DONE_GLOW = { from: 0.38, to: 1, period: 2000, easing: "ease-in-out" };
 function sessionTag(label, color, outline, done = false) {
@@ -40,14 +40,14 @@ function sessionTag(label, color, outline, done = false) {
     .when(!done, el => el.border(1).border_color(outline + "66").bg(outline + "26"))
     .when(done, el => el.child(div().absolute().inset_0().rounded(4)
       .border(1).border_color(outline + "99").bg(outline + "38").loop("opacity", DONE_GLOW)))
-    .flex().items_center().justify_center().text_size(10).text_color(color).child(label === "now" ? flowingNow() : label);
+    .flex().items_center().justify_center().text_size(10).text_color(color).child(label === "working" ? flowingWorking() : label);
 }
 function addressTag(t, address) {
   return sessionTag(shortAddress(address), t.muted, t.idle ?? t.dim);
 }
 function sessionTime(t, status, since, now) {
   const light = t.is_dark === false;
-  if (status === "working") return { label: "now", color: light ? "#1655ac" : "#7eb2ff" };
+  if (status === "working") return { label: "working", color: light ? "#1655ac" : "#7eb2ff" };
   if (status === "blocked") return { label: "확인", color: light ? "#ad4800" : "#ff9b52" };
   const done = status === "done";
   const label = since > 0 ? elapsed(now - since) : (done ? "끝남" : "—");

@@ -171,7 +171,7 @@ function div() {
 }
 const h_flex = div;
 const t = {muted:"gray",idle:"#444444"};
-for (const [status,label,color] of [["working","now","#7eb2ff"],["done","3h","#6bd697"],["blocked","확인","#ff9b52"],["idle","3h","gray"]]) {
+for (const [status,label,color] of [["working","working","#7eb2ff"],["done","3h","#6bd697"],["blocked","확인","#ff9b52"],["idle","3h","gray"]]) {
   const tags = sessionTags(t,{status,address:"server/t7"},1000,10801000).data.children;
   const [addr,time] = tags.map(el => el.data);
   assert.deepEqual(addr.w,[34]);
@@ -182,7 +182,13 @@ for (const [status,label,color] of [["working","now","#7eb2ff"],["done","3h","#6
   assert.equal(time.loop,undefined);
   if (status==="done") assert.equal(time.children[0].data.loop[1].period,2000);
   else assert.equal(time.children.length,1);
-  if (status==="working") assert.equal(time.children[0].data.children[0].data.frames[0].length,24);
+  if (status==="working") {
+    const [frames,interval] = time.children[0].data.children[0].data.frames;
+    assert.ok(frames.length > 24);
+    assert.ok(frames.every(frame => frame.trimStart().startsWith(label + "\u2003" + label)));
+    assert.ok(frames.slice(1).every((frame,i) => frames[i].slice(1) === frame));
+    assert.ok(Math.abs(interval * frames.length - 2000) < frames.length);
+  }
   else assert.equal(time.children.at(-1),label);
 }
 """)
