@@ -21,6 +21,7 @@ from install_agents_name_only import clone_plan, point_layout  # noqa: E402
 from patchlib import apply_patches, ensure_imports, mod_js, rebuild, register  # noqa: E402
 import addons  # noqa: E402
 from featurelib import HAND, Plan, evaluate, run_cli, safe_plan  # noqa: E402
+from sidebar_switch import DISPLAY_NAME_JS  # noqa: E402
 import done_hold  # noqa: E402
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -30,10 +31,10 @@ CLONE = FEATURE = "my-tabs"
 NL = "\n"
 PATCHES = [
     # 이름 없는 에이전트 탭은 번호 대신 프로그램 이름.
-    # 앱 0.1.16 부터 원본 label() 이 이미 이름 없는 탭에 프로그램 이름(에이전트면 그 실시간 제목)을 보인다 → 그대로 둔다
+    # 앱 0.1.16 부터 원본 label() 이 이미 이름 없는 탭에 프로그램 이름(에이전트면 그 실시간 제목)을 보인다. Codex 작업 폴더 접미사만 감춘다.
     [('const name = /^tb\\d+$/.test(c.name) ? program?.name ?? "Terminal" : c.name;',
-      'const name = /^tb\\d+$/.test(c.name) || (!c.named && program?.agent) ? program?.name ?? "Terminal" : c.name;'),
-     ("const name = label(c, lead);", "const name = label(c, lead);")],
+      'const name = codexDisplayName(/^tb\\d+$/.test(c.name) || (!c.named && program?.agent) ? program?.name ?? "Terminal" : c.name, lead);'),
+     ("const name = label(c, lead);", "const name = codexDisplayName(label(c, lead), lead);")],
     # 드래그 중 끼워질 자리에 점선 — 누른 채 다른 탭 위에 올라가면 그 탭 기억
     ("      return h_flex().id(`tab-${c.id}`).h(29)",
      "      const tab = h_flex().id(`tab-${c.id}`).h(29)"),
@@ -280,7 +281,7 @@ def patched(src: str) -> str:
     src = apply_patches(src, patches(), BASE)
     if has_resume():
         src = ensure_imports(src, ("terminals",))
-    return done_hold.apply(src, BASE)
+    return DISPLAY_NAME_JS + done_hold.apply(src, BASE)
 
 
 def wiring() -> str:

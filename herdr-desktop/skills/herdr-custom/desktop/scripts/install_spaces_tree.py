@@ -49,7 +49,13 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 BASE = "spaces"
 CLONE = FEATURE = "my-spaces"
 
-HELPERS = r'''
+SPACE_ICON_JS = r'''
+function spaceAgentIcon(program, color) {
+  return program.tint ? svg(program.icon).size(13).flex_none().text_color(color)
+    : image(program.icon).w(13).h(13).flex_none();
+}
+'''
+HELPERS = SPACE_ICON_JS + r'''
 // ---- my-spaces: 공간 아래 세션 목록 ----
 ''' + row_info.ROW_JS + r'''
 const TIME_TICK_MS = 30000; // 지난 시간을 다시 그리는 간격
@@ -161,7 +167,7 @@ METHODS = r'''
 
   leads() {
     const s = this.snap();
-    if (!s.leads) s.leads = leadPanes(panes());
+    if (!s.leads) s.leads = sessionPanels(panes());
     return s.leads;
   }
 
@@ -236,7 +242,7 @@ METHODS = r'''
     if (!this.isOpen(w)) return [];
     const list = this.sessionsOf(w);
     if (!list.length) return [];
-    const leads = this.leads();
+    const { leads, byAddress } = this.leads();
     const msgs = this.agentMsgs();
     const tabs = new Map((w.tabs ?? []).map((tab) => [tab.id, tab]));
     const shown = focused()?.agent;
@@ -246,7 +252,7 @@ METHODS = r'''
       const on = a.address === shown;
       const since = this.sinceOf(a);
       const stale = isStale(a, since, now);
-      return h_flex().id(`space-agent-${a.address}`).pl(36).pr(8).h(msg ? 38 : 26).flex_none().gap(8).items_center().rounded(7)
+      return h_flex().id(`space-agent-${a.address}`).pl(a.program?.icon ? 15 : 36).pr(8).h(msg ? 38 : 26).flex_none().gap(8).items_center().rounded(7)
         .text_size(12.5)
         .when(on, (el) => el.bg(t.raised))
         .hover((s) => s.bg(t.hover))
@@ -259,6 +265,7 @@ METHODS = r'''
           else if (this.dropOver) this.drop(w, cx);
         })
         .on_click(() => run("pane.focus", { pane: a.pane }))
+        .when(a.program?.icon, (el) => el.child(spaceAgentIcon(a.program, t.muted)))
         .child(v_flex().flex_1().min_w(0)
           .child(div().truncate().text_color(on ? t.foreground : stale ? t.dim : t.muted).child(sessionName(tabs.get(a.tab), leads.get(a.tab), a)))
           .when(Boolean(msg), (el) => el.child(div().truncate().text_size(11).text_color(t.dim).child(msg))))
@@ -603,6 +610,7 @@ METHODS = r'''
     this._snap = null; // 새로 그릴 때마다 목록을 새로 읽는다'''
 
 TREE_PATCHES = [
+    ('import { View, div, svg } from "gpui-kit";', 'import { View, div, svg, image } from "gpui-kit";'),
     ("export default class Spaces extends View {", HELPERS + "\nexport default class Spaces extends View {"),
     # this.refreshMachines(cx); 는 원본에 2번 나와 앵커로 못 씀 → 15000 타이머 줄
     ("    cx.timer.every(15000, cx => this.refreshMachines(cx));\n",

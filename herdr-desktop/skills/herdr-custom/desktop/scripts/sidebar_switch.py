@@ -31,13 +31,27 @@ SWITCH_PX = 76  # 스위치 줄 + 거르기 줄
 SPACES_MODS = ("my-spaces", "spaces")
 AGENTS_MODS = ("my-agents", "agents")
 
+DISPLAY_NAME_JS = r'''
+function codexDisplayName(name, pane) {
+  if ((pane?.app ?? pane?.program?.key) !== "codex" || !name || !pane.cwd) return name;
+  const split = name.lastIndexOf(" | ");
+  if (split <= 0) return name;
+  const path = pane.cwd.replace(/\\/g, "/").replace(/\/+$/, "");
+  const suffix = name.slice(split + 3).replace(/\\/g, "/");
+  return suffix === path || suffix === path.split("/").pop() ? name.slice(0, split) : name;
+}
+'''
+
 # 설치본은 플러그인 캐시가 바뀌어도 동작하도록 읽기 코드를 함께 넣는다.
 _READER = Path(__file__).with_name("codex_context.py").read_text(encoding="utf-8")
-CARD_JS = (
+CARD_JS = DISPLAY_NAME_JS + (
     f"const CARD_PYTHON = {json.dumps(sys.executable)};\n"
     f"const CARD_READER = {json.dumps(_READER)};\n"
 ) + r'''
 // [sidebar-switch] 사이드바 세 칸 스위치(mods/sidebar-switch)와 맞물리는 부분 + 세션 줄 툴팁(HoverCard)
+function sessionPanels(all) {
+  return { leads: leadPanes(all), byAddress: new Map(all.map(p => [p.terminal, p])) };
+}
 const SWITCH_MOD = "sidebar-switch";
 const switchOn = () => JSON.stringify(layout() ?? null).includes('"' + SWITCH_MOD + '"');
 const swMachine = (address) => { const s = String(address ?? ""); return s.includes("/") ? s.split("/")[0] : null; };
@@ -155,6 +169,9 @@ function withCard(id, rowEl, card) {
 '''
 
 AGENTS_PATCHES = [
+    ("const leads = leadPanes(panes());", "const { leads, byAddress } = sessionPanels(panes());"),
+    ("const label = (a) => labels.get(a.address);",
+     "const label = (a) => codexDisplayName(labels.get(a.address), byAddress.get(a.address));"),
     (r'''import { v_flex, h_flex } from "gpui-base";''',
      r'''import { v_flex, h_flex, HoverCard } from "gpui-base";'''),
     (r'''function find(node, id) {''',
@@ -258,7 +275,8 @@ function find(node, id) {'''),
     const sw = switchOn();
     return list.map((a) => {'''),
     (r'''      return h_flex().id(`space-agent-${a.address}`)''',
-     r'''      const nm = sessionName(tabs.get(a.tab), leads.get(a.tab), a);
+     r'''      const panel = byAddress.get(a.address) ?? leads.get(a.tab);
+      const nm = codexDisplayName(sessionName(tabs.get(a.tab), panel, a), panel);
       const rowEl = h_flex().id(`space-agent-${a.address}`)'''),
     (r'''.child(sessionName(tabs.get(a.tab), leads.get(a.tab), a)))''',
      r'''.child(nm))'''),

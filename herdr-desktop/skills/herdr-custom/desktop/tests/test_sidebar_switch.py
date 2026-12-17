@@ -161,3 +161,29 @@ const exec = async (cmd, args) => {
 """
     subprocess.run([NODE, "-"], input=ss.CARD_JS + check, text=True, encoding="utf8",
                    env={**os.environ, "CODEX_HOME": str(tmp_path), "TEST_ID": sid}, check=True)
+
+
+@pytest.mark.skipif(not NODE, reason="node missing")
+def test_codex_display_name_and_space_icons():
+    import install_tabs_agent_name as tabs
+
+    assert any("codexDisplayName" in new for _, new in ss.AGENTS_PATCHES)
+    assert any("codexDisplayName" in new for _, new in ss.SPACES_PATCHES)
+    assert all("codexDisplayName" in new for _, new in tabs.PATCHES[0])
+    assert ".when(a.program?.icon" in spaces_tree.METHODS
+    script = r"""
+const assert = require("node:assert/strict");
+const pane = {app:"codex", cwd:"C:\\work\\projects"};
+assert.equal(codexDisplayName("A | B | projects",pane), "A | B");
+assert.equal(codexDisplayName("A | B",pane), "A | B");
+assert.equal(codexDisplayName("A | projects",{...pane,app:"claude-code"}), "A | projects");
+assert.equal(codexDisplayName("A | projects",null), "A | projects");
+assert.equal(codexDisplayName("A | repo",{program:{key:"codex"},cwd:"/home/repo/"}), "A");
+assert.equal(codexDisplayName("A | C:\\work\\projects",pane), "A");
+const image = path => ({w: n => ({h: m => ({flex_none: () => [path,n,m]})})});
+const svg = path => ({size: n => ({flex_none: () => ({text_color: c => [path,n,c]})})});
+assert.deepEqual(spaceAgentIcon({icon:"picture"}, "gray"), ["picture",13,13]);
+assert.deepEqual(spaceAgentIcon({icon:"glyph",tint:true}, "gray"), ["glyph",13,"gray"]);
+"""
+    subprocess.run([NODE, "-"], input=ss.DISPLAY_NAME_JS + spaces_tree.SPACE_ICON_JS + script,
+                   text=True, encoding="utf8", check=True)
