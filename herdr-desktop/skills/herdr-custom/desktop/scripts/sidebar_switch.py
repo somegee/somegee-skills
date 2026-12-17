@@ -7,7 +7,7 @@
 - 상태 칸 = my-agents Priority(묶음 이름 한글), 최근 칸 = 마지막으로 본 순서(보는 동안은 순서 고정, 다른 칸 갔다 오면 다시 정렬).
   본 시각·칸 고른 때는 늘 보이는 스위치 mod 가 shared sidebar.seenAt·sidebar.viewAt 으로 적는다(0.24.2).
 - 두 목록의 세션 줄에 마우스를 올리면 사이드바 오른쪽에 카드(HoverCard): 공간·기기·주소·에이전트·상태·하는 일·notes 진행·컨텍스트.
-  notes 는 ~/.claude/notes-data, 컨텍스트는 상태줄 기록 ~/.claude/herdr-data/ctx (이 PC Claude 세션만).
+  notes 는 ~/.claude/notes-data, 컨텍스트는 이 PC의 Claude 상태줄 기록 또는 Codex 세션 기록에서 읽는다.
 - 스위치가 레이아웃에 없으면 패치한 코드는 예전과 똑같이 돈다(switchOn() 으로 가름). 그래서 패치는 늘 넣는다.
 - 늘 켜지는 고침 두 가지: 프로그램이 섞여도(Claude + Codex) 공간 칩이 보이고(아이콘은 작게 옆에),
   다른 기기 세션은 기기 이름 글자 대신 서버 아이콘(이름은 툴팁).
@@ -18,6 +18,9 @@ mod 끼리는 import 할 수 없어 같은 도우미(CARD_JS)를 두 mod 에 각
 from __future__ import annotations
 
 import copy
+import json
+import sys
+from pathlib import Path
 
 from patchlib import apply_patches, ensure_imports
 
@@ -28,7 +31,12 @@ SWITCH_PX = 76  # 스위치 줄 + 거르기 줄
 SPACES_MODS = ("my-spaces", "spaces")
 AGENTS_MODS = ("my-agents", "agents")
 
-CARD_JS = r'''
+# 설치본은 플러그인 캐시가 바뀌어도 동작하도록 읽기 코드를 함께 넣는다.
+_READER = Path(__file__).with_name("codex_context.py").read_text(encoding="utf-8")
+CARD_JS = (
+    f"const CARD_PYTHON = {json.dumps(sys.executable)};\n"
+    f"const CARD_READER = {json.dumps(_READER)};\n"
+) + r'''
 // [sidebar-switch] 사이드바 세 칸 스위치(mods/sidebar-switch)와 맞물리는 부분 + 세션 줄 툴팁(HoverCard)
 const SWITCH_MOD = "sidebar-switch";
 const switchOn = () => JSON.stringify(layout() ?? null).includes('"' + SWITCH_MOD + '"');
@@ -44,7 +52,7 @@ const CARD_BAR_W = 170; // 컨텍스트 막대 전체 길이
 const CARD_TTL_MS = 10000; // notes·컨텍스트를 다시 읽기까지
 const CARD_OPEN_MS = 450; // 줄 위에 이만큼 머물면 툴팁
 const CARD_CLOSE_MS = 120;
-const CARD_CACHE = new Map(); // 주소 → { at, ctx, notes }
+const CARD_CACHE = new Map(); // 주소 → { id, codex, at, ctx, notes }
 function cardAgo(ms) {
   const m = Math.floor(ms / 60000);
   if (m < 1) return "<1m";
@@ -55,13 +63,46 @@ function cardAgo(ms) {
 async function cardJson(path) {
   try { const s = await readTextFile(path); return s ? JSON.parse(s) : null; } catch { return null; }
 }
-// 이 PC Claude 세션만: 상태줄이 남긴 컨텍스트, notes 플러그인의 그 세션 탭 진행도
+function cardSession(address) {
+  if (swMachine(address)) return null;
+  const terminal = terminals().find((x) => x.address === address);
+  const labels = terminal?.labels;
+  const app = terminal?.status?.app ?? terminal?.agent;
+  const codex = app === "codex" || (app !== "claude-code" && !labels?.["claude.session"]);
+  const id = labels?.[codex ? "codex.session" : "claude.session"];
+  if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id ?? "")) return null;
+  return { id, codex };
+}
+// Codex CLI 0.178.0 TokenUsage::percent_of_context_window_remaining
+function codexPercent({ used, size }) {
+  const baseline = 12000;
+  if (size <= baseline) return 100;
+  const available = size - baseline;
+  const remaining = Math.max(0, available - Math.max(0, used - baseline));
+  return 100 - Math.round((remaining / available) * 100);
+}
+async function codexContext(id) {
+  try {
+    const result = await exec(CARD_PYTHON, ["-I", "-c", CARD_READER, id], { timeout: 3000 });
+    const usage = result.code === 0 ? JSON.parse(result.stdout) : null;
+    return usage ? { pct: codexPercent(usage) } : null;
+  } catch { return null; }
+}
 async function cardExtra(address) {
-  const hit = CARD_CACHE.get(address);
+  const session = cardSession(address);
+  if (!session) return CARD_CACHE.delete(address);
+  const { id, codex } = session;
+  const old = CARD_CACHE.get(address);
+  const hit = old?.id === id && old.codex === codex ? old : null;
   if (hit && Date.now() - hit.at < CARD_TTL_MS) return false;
-  CARD_CACHE.set(address, { at: Date.now(), ctx: hit?.ctx ?? null, notes: hit?.notes ?? null });
-  const id = swMachine(address) ? null : terminals().find((x) => x.address === address)?.labels?.["claude.session"];
-  if (!id || !/^[0-9a-f-]{36}$/.test(id)) return false;
+  const pending = { id, codex, at: Date.now(), ctx: hit?.ctx ?? null, notes: hit?.notes ?? null };
+  CARD_CACHE.set(address, pending);
+  if (codex) {
+    const ctx = await codexContext(id);
+    if (CARD_CACHE.get(address) !== pending) return false;
+    CARD_CACHE.set(address, { ...pending, ctx });
+    return true;
+  }
   const base = home().replace(/[\\/]+$/, "") + "/.claude";
   const snap = await cardJson(base + "/herdr-data/ctx/" + id + ".json");
   const ctx = snap && snap.used > 0 && snap.size > 0 ? { used: snap.used, size: snap.size } : null;
@@ -77,7 +118,8 @@ async function cardExtra(address) {
     if (items.length) notes = { done: items.filter((i) => i.isDone).length, total: items.length, next: String(items.find((i) => !i.isDone)?.text ?? "").slice(0, 80) };
     break;
   }
-  CARD_CACHE.set(address, { at: Date.now(), ctx, notes });
+  if (CARD_CACHE.get(address) !== pending) return false;
+  CARD_CACHE.set(address, { id, codex, at: Date.now(), ctx, notes });
   return true;
 }
 function loadCard(address, cx) {
@@ -93,7 +135,7 @@ function rowCard(t, a, info) {
   const fill = color.startsWith("#") ? color : (CARD_MARK[color] ?? t[color] ?? t.accent);
   const m = swMachine(a.address);
   const x = CARD_CACHE.get(a.address) ?? {};
-  const pct = x.ctx ? Math.round((x.ctx.used * 100) / x.ctx.size) : null;
+  const pct = x.ctx?.pct ?? (x.ctx ? Math.round((x.ctx.used * 100) / x.ctx.size) : null);
   const ctxColor = pct >= 80 ? t.blocked : pct >= 60 ? (t.ansi3 ?? t.working) : (t.done ?? t.ansi2);
   return v_flex().ml(CARD_GAP).w(CARD_W).p(10).gap(4).rounded(10).bg(t.popover).border(1).border_color(t.border).text_size(12)
     .child(div().pb(2).font_semibold().text_color(t.foreground).child(info.name ?? a.address))
@@ -230,11 +272,11 @@ function find(node, id) {'''),
 
 
 def apply_agents(src: str, label: str) -> str:
-    return ensure_imports(apply_patches(src, AGENTS_PATCHES, label), ("readTextFile", "home"))
+    return ensure_imports(apply_patches(src, AGENTS_PATCHES, label), ("readTextFile", "home", "exec"))
 
 
 def apply_spaces(src: str, label: str) -> str:
-    return ensure_imports(apply_patches(src, SPACES_PATCHES, label), ("terminals", "readTextFile", "home"))
+    return ensure_imports(apply_patches(src, SPACES_PATCHES, label), ("terminals", "readTextFile", "home", "exec"))
 
 
 # ---- 레이아웃 (파일을 읽고 쓰지 않는 순수 함수) ----

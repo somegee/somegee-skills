@@ -123,3 +123,41 @@ def test_since_of_uses_later_of_shared_and_app_since():
     r = subprocess.run([NODE, "--input-type=module", "-e", script], capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stderr
     assert json.loads(r.stdout) == [5000, 9000, 9000, 0, 5000]
+
+@pytest.mark.skipif(not NODE, reason="node missing")
+def test_codex_context_card(tmp_path):
+    sid = "12345678-1234-1234-1234-123456789abc"
+    folder = tmp_path / "sessions" / "2026" / "12" / "17"
+    folder.mkdir(parents=True)
+    rollout = folder / f"rollout-test-{sid}.jsonl"
+
+    def event(used):
+        info = {"last_token_usage": {"total_tokens": used}, "model_context_window": 258400}
+        return json.dumps({"type": "event_msg", "payload": {"type": "token_count", "info": info}})
+
+    rollout.write_text(event(5) + "\n" + event(60525) + "\n" + "x" * 150000 + '\n{"type":"token_count"')
+    check = r"""
+const assert = require("node:assert/strict");
+const sid = process.env.TEST_ID;
+let app = "codex", calls = 0;
+const terminals = () => [{address:"t1", status:{app}, labels:{"codex.session":sid, "claude.session":sid}}];
+const exec = async (cmd, args) => {
+  calls++;
+  const r = require("node:child_process").spawnSync(cmd, args, {encoding:"utf8"});
+  assert.equal(r.status, 0, r.stderr);
+  return {code:r.status, stdout:r.stdout};
+};
+(async () => {
+  assert.equal(cardSession("remote/t1"), null);
+  assert.equal(await cardExtra("t1"), true);
+  assert.equal(CARD_CACHE.get("t1").ctx.pct, 20);
+  assert.equal(await cardExtra("t1"), false);
+  assert.equal(calls, 1);
+  app = "claude-code";
+  assert.equal(cardSession("t1").codex, false);
+  for (const [used,size,pct] of [[56000,258400,18],[12001,12200,0],[5,258400,0],[300000,258400,100],[5,100,100]])
+    assert.equal(codexPercent({used,size}), pct);
+})().catch(e => { console.error(e); process.exitCode = 1; });
+"""
+    subprocess.run([NODE, "-"], input=ss.CARD_JS + check, text=True, encoding="utf8",
+                   env={**os.environ, "CODEX_HOME": str(tmp_path), "TEST_ID": sid}, check=True)
