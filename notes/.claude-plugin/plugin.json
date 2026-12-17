@@ -1,80 +1,9 @@
 {
   "name": "notes",
-  "version": "0.22.4",
-  "description": "에이전트가 계획·진행상황·종료조건을 탭별 노트로 기록하고, 사용자가 옆 창에서 바로 확인하는 모드",
-  "types": "./types/index.d.ts",
+  "version": "0.23.0",
+  "description": "기본 체크리스트를 훅으로 저장해 herdr에서 표시합니다. 별도 도구나 지시문을 추가하지 않습니다.",
   "author": {
     "name": "somegee",
     "email": "somegee@users.noreply.github.com"
-  },
-  "userConfig": {
-    "language": {
-      "type": "string",
-      "title": "언어 / Language",
-      "description": "notes 창·도구 설명·에이전트 사용 규칙의 언어. 바꾼 뒤 새 세션부터 적용된다. / Language of the notes pane, tool descriptions and the agent guide. Applies from the next session.",
-      "options": [
-        "한국어",
-        "English"
-      ],
-      "default": "한국어"
-    },
-    "autoOpen": {
-      "type": "boolean",
-      "title": "세션 시작 시 notes 창 자동 열기 / Open notes pane on session start",
-      "description": "켜 두면 세션을 시작할 때 notes 옆 창이 저절로 열린다. 끄면 /notes 로만 연다.",
-      "default": true
-    },
-    "hideInHerdr": {
-      "type": "boolean",
-      "title": "herdr 안에서는 notes 창 숨기기 / Hide notes pane inside herdr",
-      "description": "켜 두면 herdr 터미널 안에서 켠 세션은 notes 옆 창을 저절로 열지 않는다(herdr 앱의 notes 보기로 본다). /notes 로는 열 수 있다. herdr 밖에서는 상관없다. 새 세션부터 적용. / When on, sessions started inside a herdr terminal don't open the notes pane on their own (view them in the herdr app instead). /notes still opens it.",
-      "default": true
-    },
-    "callDisplay": {
-      "type": "string",
-      "title": "대화창의 notes 도구 호출 표시 / How notes tool calls appear in chat",
-      "description": "요약 = 한 줄로 줄이고 결과(탭 전체 내용)는 숨김. 숨김 = 호출 줄도 안 보임. 원래대로 = Claude Code 기본 표시. 에이전트가 받는 결과는 어느 쪽이든 같다. / 요약 = one-line summary, 숨김 = hidden, 원래대로 = Claude Code default.",
-      "options": [
-        "요약",
-        "숨김",
-        "원래대로"
-      ],
-      "default": "요약"
-    },
-    "headless": {
-      "type": "boolean",
-      "title": "헤드리스 세션에서도 노트 쓰기 / Use notes in headless sessions",
-      "description": "켜면 크론·claude -p·SDK 처럼 사람이 보지 않는 세션도 notes 도구와 사용 규칙을 받아 노트를 쓴다. 기본은 끔(노트를 건드리지 않음). 새 세션부터 적용. / When on, headless sessions (cron, claude -p, SDK) also get the notes tools and guide. Off by default.",
-      "default": false
-    },
-    "shareScope": {
-      "type": "string",
-      "title": "노트 공유 범위 / Who shares the notes",
-      "description": "전체 = 이 PC 의 모든 세션이 작업 폴더 상관없이 한 노트를 함께 본다(기본). 같은 폴더 = 같은 작업 폴더에서 연 세션끼리만. 세션마다 = 공유 안 함, 세션 하나에 노트 하나. 새 세션부터 적용. / 전체 = every session on this PC (default), 같은 폴더 = sessions in the same project folder, 세션마다 = no sharing, one note per session.",
-      "options": [
-        "전체",
-        "같은 폴더",
-        "세션마다"
-      ],
-      "default": "전체"
-    },
-    "theme": {
-      "type": "string",
-      "title": "창 테마 / Pane theme",
-      "description": "터미널 notes 창의 색. 기본 = 터미널 바탕·글자색과 터미널 팔레트 색(청록 등) 그대로라 터미널 테마를 따라감. 어둡게 = 짙은 남색 배경. 밝게 = 흰 배경에 어두운 글자. 고대비 = 검정 배경에 진한 원색. 새 세션부터 적용. / Colors of the terminal notes pane. 기본 follows the terminal's own background and palette.",
-      "options": [
-        "기본",
-        "어둡게",
-        "밝게",
-        "고대비"
-      ],
-      "default": "기본"
-    },
-    "background": {
-      "type": "string",
-      "title": "창 배경색 직접 지정 / Pane background color",
-      "description": "#RRGGBB 또는 #RGB 로 쓰면 테마의 배경색 대신 이 색을 칠한다(예: #1e2230). 비워 두면 테마 색. 글자색은 테마를 따르니 어울리는 테마와 함께 고른다. 새 세션부터 적용. / Hex color that overrides the theme background. Empty = theme color.",
-      "default": ""
-    }
   }
 }

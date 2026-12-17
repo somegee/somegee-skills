@@ -1,6 +1,6 @@
 # somegee-skills
 
-개인 Claude Code 플러그인 마켓플레이스. 현재 `terminal-swarm`, `notes`(mod — 옆 창 노트), `pilot`(mod — 입력창 위 막대), `tree`(mod — 오른쪽 창 파일 트리), `herdr-desktop`(스킬 `herdr-custom` — herdr 데스크톱 앱 커스텀) 플러그인 관리.
+개인 Claude Code 플러그인 마켓플레이스. 현재 `terminal-swarm`, `notes`(기본 체크리스트 훅), `pilot`(mod — 입력창 위 막대), `tree`(mod — 오른쪽 창 파일 트리), `herdr-desktop`(스킬 `herdr-custom` — herdr 데스크톱 앱 커스텀) 플러그인 관리.
 
 ## 구조
 
@@ -12,10 +12,10 @@ terminal-swarm/
       SKILL.md         # Claude Code 스킬 정의
       scripts/
         swarm.py       # 메인 데몬 스크립트
-notes/                 # mod 플러그인 (옆 창 노트)
+notes/                 # 기본 체크리스트 훅
   .claude-plugin/plugin.json
-  hooks/register.tsx   # mod 본체
-  tests/notes.test.tsx
+  hooks/plan.py        # 기본 체크리스트 훅
+  tests/test_plan.py
   types/index.d.ts
 pilot/                 # mod 플러그인 (입력창 위 막대: 자동 effort·근거·다음 할 일·인계)
   .claude-plugin/plugin.json
@@ -75,9 +75,9 @@ _swarm_py="$(ls ~/.claude/plugins/cache/*/terminal-swarm/*/skills/terminal-swarm
 - 같이 만들면 claude-notes 방식을 따른다: 플러그인은 데이터를 `~/.claude/<이름>-data/` 같은 버전과 무관한 고정 자리에 쓰고, herdr-desktop 의 `skills/herdr-custom/desktop/assets/<이름>/main.js` 는 그 파일을 읽기만 한다. 설치는 `scripts/install_*.py`, 버튼은 my-tabs 패치(DEV.md 참고).
 - 데이터 자리를 `$.plugin.root` 아래나 버전별 폴더에 두지 않는다. 설정 폴더를 바꿔 써도(`CLAUDE_CONFIG_DIR=~/.claude-keyring` 등) 같은 자리여야 한다 — notes 0.22.3 사례(`notes/hooks/share-scope.ts` 의 `notesDataDir`).
 
-## notes (mod) 규칙
+## notes (훅) 규칙
 
-- 테스트: `claude plugin test notes`, 검증: `claude plugin validate notes` (저장소 루트에서 `claude plugin validate .` 도)
+- 테스트: `python3 notes/tests/test_plan.py`, 검증: `claude plugin validate notes` (저장소 루트에서 `claude plugin validate .` 도)
 - 개발 중 실행: `claude --plugin-dir notes` 로 띄우고 고친 뒤 `/reload-plugins`
 - 데이터는 `$.plugin.root` 아래에 두지 않는다 — 마켓플레이스 설치본은 버전마다 폴더가 바뀌어 사라진다. 노트는 `~/.claude/notes-data/` 에 둔다.
 
@@ -131,6 +131,6 @@ _swarm_py="$(ls ~/.claude/plugins/cache/*/terminal-swarm/*/skills/terminal-swarm
 
 1. 플러그인 코드 수정 (`swarm.py`·`SKILL.md` / `notes/hooks/register.tsx` 등)
 2. 그 플러그인의 `plugin.json` version 범프 (patch +1)
-3. 로컬 테스트: terminal-swarm은 `python swarm.py status`, notes는 `claude plugin test notes`
+3. 로컬 테스트: terminal-swarm은 `python swarm.py status`, notes는 `python3 notes/tests/test_plan.py`
 4. 커밋 → PR → 머지
 5. 플러그인 캐시 갱신 확인: `ls ~/.claude/plugins/cache/*/terminal-swarm/`

@@ -16,7 +16,7 @@
     },
     {
       "name": "notes",
-      "description": "에이전트가 계획·진행상황·종료조건을 탭별 노트로 기록하고, 사용자가 옆 창에서 바로 확인하는 모드",
+      "description": "기본 체크리스트를 훅으로 저장해 herdr에서 표시합니다. 별도 도구나 지시문을 추가하지 않습니다.",
       "source": "./notes",
       "category": "productivity"
     },

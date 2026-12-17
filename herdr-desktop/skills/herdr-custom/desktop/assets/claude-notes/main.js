@@ -68,7 +68,7 @@ export function liveState(liveText, nowMs) {
 
 const text = (v) => (typeof v === "string" ? v : "");
 const toItem = (i) => ({
-  text: text(i?.text), isDone: i?.isDone === true,
+  text: text(i?.text), isDone: i?.isDone === true, active: i?.active,
   status: i?.status === "blocked" || i?.status === "waiting" ? i.status : null,
   note: text(i?.note), resolved: text(i?.resolved),
 });
@@ -106,13 +106,17 @@ export function ago(ms, nowMs) {
 function currentTarget() {
   const f = focused();
   const address = f?.terminal ?? f?.shown ?? null;
-  if (!address) return { error: "보고 있는 터미널이 없습니다. Claude 탭을 누른 뒤 다시 여세요." };
+  if (!address) return { error: "보고 있는 터미널이 없습니다. Claude 또는 Codex 탭을 누른 뒤 다시 여세요." };
   const t = terminals().find((x) => x.address === address);
-  const session = t?.labels?.["claude.session"];
+  const labels = t?.labels || {};
+  const app = t?.status?.app || t?.agent;
+  const session = app === "codex" ? labels["codex.session"]
+    : app === "claude-code" ? labels["claude.session"]
+    : labels["claude.session"] || labels["codex.session"];
   if (!session || !SESSION_RE.test(session)) {
-    return { address, error: "이 터미널엔 Claude 세션 이름표가 없습니다. (claude 를 이 탭에서 다시 켜면 붙습니다)" };
+    return { address, error: "이 터미널엔 세션 이름표가 없습니다. 첫 메시지 후 다시 확인하세요." };
   }
-  return { address, session, title: t?.name || t?.title || address, ...splitAddress(address) };
+  return { address, session, codex: session === labels["codex.session"], state: t?.status?.state ?? t?.status, title: t?.name || t?.title || address, ...splitAddress(address) };
 }
 
 async function readNotes(target) {
@@ -123,6 +127,10 @@ async function readNotes(target) {
     if (!path) throw new Error("이 PC 의 홈 폴더를 못 찾았습니다(HERDR_APP_HOME 을 바꾼 경우).");
     return readTextFile(path, on);
   };
+  const planFile = "plans/" + target.session + ".json";
+  const plan = await read(planFile).catch(() => null);
+  if (plan) return { tabs: parseBook(plan), file: planFile, live: ["working","ask"].includes(target.state) ? target.state : "idle" };
+  if (target.codex) return { tabs: [], file: null, live: "idle" };
   const liveText = await read("live/" + target.session + ".json").catch(() => null);
   for (const rel of noteCandidates(target.session, liveText)) {
     const raw = await read(rel).catch(() => null);
@@ -207,7 +215,7 @@ export default class ClaudeNotes extends View {
 
   body(tab) {
     const t = theme();
-    const nowAt = tab.items.findIndex((i) => !i.isDone);
+    const nowAt = tab.items.findIndex((i) => i.active ?? !i.isDone);
     const lines = (s) => v_flex().gap(1).children(s.split(/\r?\n/).filter(Boolean).map((l) => div().text_color(t.muted).child(l)));
     return v_flex().gap(10)
       .child(h_flex().gap(8).items_center()
