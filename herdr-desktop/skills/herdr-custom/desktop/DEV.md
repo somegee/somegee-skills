@@ -42,16 +42,16 @@
 - 보는 중에 끝난 세션은 앱이 처음부터 idle 로 두므로 그대로 idle. 앱·엔진 상태·소리는 그대로이고, mod 마다 따로 계산한다(같은 규칙이라 답이 같음).
 - 동작 시험: `python -m pytest desktop/tests`(node 있으면 JS 까지).
 
-## Agents 우클릭 「끝남으로 표시」 (mark-done, 0.15.0)
+## Agents 상세 카드 「끝남으로 표시」 (mark-done, 0.15.0)
 
 - `scripts/mark_done.py` 가 my-agents 를 만들 때 넣는다(따로 고르는 기능이 아니라 my-agents 의 일부 — 이미 깔린 PC 는 my-agents 가 `낡음`으로 보이고 `--apply my-agents` 로 들어온다).
 - 원리: 앱은 이름표 `herdr.seen` 이 `turn` 보다 작으면 끝남으로 다시 보여 준다. 그래서 `hc(["label", 주소, "herdr.seen=<turn-1>"])`. 지우기(`herdr.seen=`)는 화면이 안 바뀐다. 앱 명령에는 이름표 바꾸기가 없다(0.1.18).
-- 팝업은 정렬 메뉴처럼 이 mod 자신을 `props.agentMenu = {address, status, focused}` 로 다시 연다. 보고 있는 세션·끝남·작업 중이면 흐리게 막고 이유를 보인다(보고 있는 세션은 앱이 곧바로 봤음으로 되돌림).
+- 0.30.0부터 세 칸 스위치를 쓰면 카드 상태 줄에 버튼을 넣는다. 스위치 없는 Agents 목록만 우클릭 메뉴를 유지한다. 공간 카드의 세션 닫기는 같은 주소와 패널을 확인한 다음 3초 안에 두 번 누르면 pane.close를 호출한다.
 - 넓은 줄의 `.on_click(pane.focus)` 바로 뒤 `.when(Boolean(pic)` 문장을 짚어 우클릭을 단다 — 좁힌 줄·하위 에이전트 줄엔 안 넣는다.
 
 ## 세션 줄 정보·Agents 칸 높이 (row-info, 0.22.0)
 
-- 무엇: 두 목록의 세션 줄에 터미널 주소(`t7`, 테두리 친 꼬리표 `addressTag` — 글자만 두면 옆의 지난 시간과 헷갈린다는 사용자 의견. 꼬리표 바탕·테두리·글자는 그 세션 상태 색 `t.working`·`t.done`·`t.blocked`·`t.idle` 을 옅게)·지난 시간, 하루 넘게 쉰 세션 흐리게 / my-agents 줄 아이콘을 공간 색 칩으로 / my-spaces 접힌 공간 줄에 세션 수·가장 급한 상태, 기기 줄에 세션 수, 세션 없는 공간 줄 낮추기 / my-agents 칸 높이를 내용만큼만.
+- 무엇: 두 목록의 세션 줄에 터미널 주소(`t7`, 테두리 친 꼬리표 `addressTag` — 글자만 두면 옆의 지난 시간과 헷갈린다는 사용자 의견. 주소는 회색, 시간 태그만 상태 색으로)·지난 시간, 하루 넘게 쉰 세션 흐리게 / my-agents 줄 아이콘을 공간 색 칩으로 / my-spaces 접힌 공간 줄에 세션 수·가장 급한 상태, 기기 줄에 세션 수, 세션 없는 공간 줄 낮추기 / my-agents 칸 높이를 내용만큼만.
 - 어디: 두 mod 가 같이 쓰는 도우미(`ROW_JS`)와 my-agents 쪽 패치는 `scripts/row_info.py`, my-spaces 쪽은 `install_spaces_tree.py` 의 `HELPERS`·`METHODS`(우리가 넣는 코드라 직접 고침)와 `ROW_PATCHES`(원본 공간 줄·기기 줄 문장). 순서는 my-agents `PATCHES → row_info.apply_agents → mark_done → done_hold` — mark_done 이 짚는 `.when(Boolean(pic), …` 문장은 그대로 둔다(칩은 `pic` 값만 바꿈).
 - **지난 시간은 한 값을 나눠 쓴다.** my-agents 는 예전부터 자기 localStorage(`changed`)에 상태가 바뀐 시각을 적어 왔다. 그 값을 `shared("agent.since")`(지금 목록에 있는 세션만, 바뀔 때만 씀)로 내놓고 my-spaces 가 읽는다 — 앱이 주는 `agents()[i].since` 를 따로 쓰면 같은 세션이 두 목록에서 다른 시간으로 보일 수 있다. my-agents 가 레이아웃에 없을 때만 `a.since`.
 - **색 칩**: `shared("space.colors")` 의 색 이름을 spaces mod 의 `MARK` 와 같은 표(`CHIP_MARK`)로 바꾼다. 목록에 프로그램이 둘 이상 섞여 있으면(`mixed`) 원래 프로그램 아이콘을 그대로 둔다.

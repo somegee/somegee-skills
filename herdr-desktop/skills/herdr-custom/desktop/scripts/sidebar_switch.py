@@ -22,6 +22,7 @@ import json
 import sys
 from pathlib import Path
 
+import mark_done
 from patchlib import apply_patches, ensure_imports
 
 MOD = "sidebar-switch"
@@ -44,6 +45,49 @@ function codexDisplayName(name, pane) {
 
 # 설치본은 플러그인 캐시가 바뀌어도 동작하도록 읽기 코드를 함께 넣는다.
 _READER = Path(__file__).with_name("codex_context.py").read_text(encoding="utf-8")
+SPACE_CLOSE_JS = r'''
+const CARD_CLOSE_ARM_MS = 3000;
+let pendingClose = null;
+function samePane(a, b) {
+  return Boolean(a?.address && a.pane && a.address === b?.address && a.pane === b?.pane);
+}
+function cancelClose(a, cx) {
+  if (!samePane(a, pendingClose)) return;
+  pendingClose = null;
+  cx.notify();
+}
+function tryClosePane(a, cx) {
+  if (!agents().some(current => samePane(a, current))) {
+    cancelClose(a, cx);
+    return;
+  }
+  const now = Date.now();
+  if (samePane(a, pendingClose) && now < pendingClose.until) {
+    cancelClose(a, cx);
+    run("pane.close", { pane: a.pane });
+    return;
+  }
+  const request = { address: a.address, pane: a.pane, until: now + CARD_CLOSE_ARM_MS };
+  pendingClose = request;
+  cx.timer.after(CARD_CLOSE_ARM_MS, next => {
+    if (pendingClose === request) cancelClose(request, next);
+  });
+  cx.notify();
+}
+function closeButton(t, a) {
+  const armed = samePane(a, pendingClose) && Date.now() < pendingClose.until;
+  const red = t.is_dark === false ? "#b42331" : "#ff8585";
+  return div().id("close-session-" + a.address).flex_none().w(78).h(22).rounded(5)
+    .flex().items_center().justify_center().text_size(11).font_medium().cursor_pointer()
+    .bg(armed ? "#b42331" : red + "14").text_color(armed ? "#ffffff" : red)
+    .hover(s => s.bg(armed ? "#a31b29" : red + "30"))
+    .on_hover((on, cx) => { if (!on) cancelClose(a, cx); })
+    .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+    .on_click((_e, cx) => { cx.stop_propagation(); tryClosePane(a, cx); })
+    .child(armed ? "다시 눌러 닫기" : "세션 닫기");
+}
+'''
+
 CARD_JS = DISPLAY_NAME_JS + (
     f"const CARD_PYTHON = {json.dumps(sys.executable)};\n"
     f"const CARD_READER = {json.dumps(_READER)};\n"
@@ -65,7 +109,7 @@ const CARD_KEY_W = 58; // 툴팁 왼쪽 이름 칸
 const CARD_BAR_W = 170; // 컨텍스트 막대 전체 길이
 const CARD_TTL_MS = 10000; // notes·컨텍스트를 다시 읽기까지
 const CARD_OPEN_MS = 450; // 줄 위에 이만큼 머물면 툴팁
-const CARD_CLOSE_MS = 120;
+const CARD_CLOSE_MS = 300;
 const CARD_CACHE = new Map(); // 주소 → { id, codex, at, ctx, notes }
 function cardAgo(ms) {
   const m = Math.floor(ms / 60000);
@@ -139,6 +183,34 @@ async function cardExtra(address) {
 function loadCard(address, cx) {
   cx.spawn(async (cx) => { if (await cardExtra(address)) cx.notify(); });
 }
+const DONE_PENDING = new Set();
+function doneButton(t, a) {
+  const address = a.address;
+  const busy = DONE_PENDING.has(address);
+  const color = t.is_dark === false ? "#14733f" : "#6bd697";
+  return div().id(`mark-done-${address}`).flex_none().h(21).px(7).rounded(5).bg(color + "17")
+    .flex().items_center().justify_center().text_color(color).text_size(10.5).font_medium()
+    .when(!busy, el => el.cursor_pointer().hover(s => s.bg(color + "30"))
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .on_click((_e, cx) => {
+        cx.stop_propagation();
+        if (DONE_PENDING.has(address)) return;
+        DONE_PENDING.add(address);
+        cx.notify();
+        cx.spawn(async cx => {
+          try {
+            const error = await markDone(address);
+            if (error) notify({ title: "끝남으로 표시", body: error, level: "warning" });
+          } catch {
+            notify({ title: "끝남으로 표시", body: "세션 연결을 확인해 주세요.", level: "error" });
+          } finally {
+            DONE_PENDING.delete(address);
+            cx.notify();
+          }
+        });
+      }))
+    .child(busy ? "표시하는 중…" : "끝남으로 표시");
+}
 function cardRow(t, k, v) {
   return h_flex().gap(8).items_start().child(div().w(CARD_KEY_W).flex_none().text_color(t.dim).child(k))
     .child(div().flex_1().min_w(0).text_color(t.foreground).child(v));
@@ -152,11 +224,16 @@ function rowCard(t, a, info) {
   const pct = x.ctx?.pct ?? (x.ctx ? Math.round((x.ctx.used * 100) / x.ctx.size) : null);
   const ctxColor = pct >= 80 ? t.blocked : pct >= 60 ? (t.ansi3 ?? t.working) : (t.done ?? t.ansi2);
   return v_flex().ml(CARD_GAP).w(CARD_W).p(10).gap(4).rounded(10).bg(t.popover).border(1).border_color(t.border).text_size(12)
-    .child(div().pb(2).font_semibold().text_color(t.foreground).child(info.name ?? a.address))
+    .child(h_flex().pb(2).items_center().gap(6)
+      .child(div().flex_1().min_w(0).font_semibold().text_color(t.foreground).child(info.name ?? a.address))
+      .when(Boolean(info.close), el => el.child(info.close)))
     .child(cardRow(t, "공간", h_flex().child(div().px(5).rounded(4).bg(fill).text_size(11).text_color("#ffffff").child(a.space_name || "?"))))
     .child(cardRow(t, "기기", (m ?? "이 PC") + " · " + String(a.address).split("/").pop()))
     .child(cardRow(t, "에이전트", a.program?.name ?? "—"))
-    .child(cardRow(t, "상태", (STATUS_KO[a.status] ?? a.status) + (info.since > 0 ? " · " + cardAgo(info.now - info.since) : "")))
+    .child(cardRow(t, "상태", h_flex().items_center().gap(4)
+      .child(div().flex_1().min_w(0).truncate().child((STATUS_KO[a.status] ?? a.status) +
+        (info.since > 0 ? " · " + cardAgo(info.now - info.since) : "")))
+      .when(canMarkDone(a), el => el.child(doneButton(t, a)))))
     .when(Boolean(info.msg), (el) => el.child(cardRow(t, "하는 일", info.msg)))
     .when(Boolean(x.notes), (el) => el.child(cardRow(t, "notes", x.notes.done + "/" + x.notes.total + (x.notes.next ? " · 다음: " + x.notes.next : ""))))
     .when(pct !== null, (el) => el.child(cardRow(t, "컨텍스트", v_flex().gap(3).child(div().text_color(ctxColor).child(pct + "%"))
@@ -169,6 +246,8 @@ function withCard(id, rowEl, card) {
 '''
 
 AGENTS_PATCHES = [
+    ("const when = this.since(a);", "const when = Math.max(this.since(a), Number(a.since) || 0);"),
+    ("t[g.status] ?? t.dim", "g.status ? sessionTime(t, g.status, 0, 0).color : t.dim"),
     ("const leads = leadPanes(panes());", "const { leads, byAddress } = sessionPanels(panes());"),
     ("const label = (a) => labels.get(a.address);",
      "const label = (a) => codexDisplayName(labels.get(a.address), byAddress.get(a.address));"),
@@ -219,9 +298,10 @@ const sortOf = () => (switchOn() ? (shared("sidebar.view") === "recent" ? RECENT
      r'''      const rowEl = h_flex()
         .id(`ag-${a.address}`)
         .px(8)'''),
-    (r'''        .child(this.status(t, a, byPriority && !isPinned));
+    (r'''        .when(this.hovered !== a.address && Boolean(when), el => el.child(div().flex_none().text_size(11).text_color(t.dim).child(duration(now - when))))
+        .child(this.status(t, a, byPriority && !isPinned));
     };''',
-     r'''        .child(this.status(t, a, byPriority && !isPinned));
+     r'''        .child(sessionTags(t, a, when, now));
       return sw ? withCard(`agc-${a.address}`, rowEl, rowCard(t, a, { name, msg: doing, since: when, now })) : rowEl;
     };'''),
     (r'''      const id = byPriority ? `sec-${r}` : `sp-${a.space}`;''',
@@ -256,7 +336,7 @@ SPACES_PATCHES = [
     (r'''import { v_flex, h_flex, ScrollHandle } from "gpui-base";''',
      r'''import { v_flex, h_flex, ScrollHandle, HoverCard } from "gpui-base";'''),
     (r'''function find(node, id) {''',
-     CARD_JS + r'''
+     mark_done.MARK_JS + SPACE_CLOSE_JS + CARD_JS + r'''
 function find(node, id) {'''),
     (r'''    const rows = this.ordered();
     const draw = (r) =>''',
@@ -280,17 +360,17 @@ function find(node, id) {'''),
       const rowEl = h_flex().id(`space-agent-${a.address}`)'''),
     (r'''.child(sessionName(tabs.get(a.tab), leads.get(a.tab), a)))''',
      r'''.child(nm))'''),
-    (r'''        .child(statusMark(t, a.status));
+    (r'''        .child(sessionTags(t, a, since, now));
     });''',
-     r'''        .child(statusMark(t, a.status))
+     r'''        .child(sessionTags(t, a, since, now))
         .on_hover((on, cx) => { if (on && sw) loadCard(a.address, cx); });
-      return sw ? withCard(`spc-${a.address}`, rowEl, rowCard(t, a, { name: nm, msg, since, now })) : rowEl;
+      return sw ? withCard(`spc-${a.address}`, rowEl, rowCard(t, a, { name: nm, msg, since, now, close: a.pane ? closeButton(t, a) : null })) : rowEl;
     });'''),
 ]
 
 
 def apply_agents(src: str, label: str) -> str:
-    return ensure_imports(apply_patches(src, AGENTS_PATCHES, label), ("readTextFile", "home", "exec"))
+    return ensure_imports(apply_patches(src, AGENTS_PATCHES, label), ("readTextFile", "home", "exec", "notify"))
 
 
 def apply_spaces(src: str, label: str) -> str:

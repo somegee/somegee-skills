@@ -1,7 +1,7 @@
 """herdr 앱 왼쪽 Agents 목록을 고친다.
 - '공간이름 · 세션명' 대신 세션명만 보이게 한다.
 - working 인 줄 아래에 지금 하는 일(Claude 가 보낸 status.msg)을 작은 글씨로 보여 준다.
-- 줄을 우클릭하면 「끝남으로 표시」(읽지 않음으로 되돌리기, mark_done.py).
+- 상세 카드의 상태 줄에서 「끝남으로 표시」(읽지 않음으로 되돌리기, mark_done.py).
 - 줄마다 공간 색 칩·터미널 주소, 하루 넘게 쉰 세션은 흐리게, 칸 높이는 내용만큼만(row_info.py).
 - 사이드바 세 칸 스위치(공간·상태·최근): Spaces·Agents 를 한 칸(stack)으로 합치고 위에 스위치 mod(sidebar_switch.py, 0.23.0).
   --remove 하면 스위치 칸을 빼고 Spaces·Agents 를 다시 위아래 두 칸으로.

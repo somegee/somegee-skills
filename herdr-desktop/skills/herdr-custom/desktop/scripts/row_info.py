@@ -1,7 +1,7 @@
 """세션 줄에 정보 더하기 — my-agents·my-spaces 공용 (0.22.0).
 
 두 목록의 세션 줄이 더 많은 것을 답하게 한다.
-- 줄 오른쪽에 터미널 주소(t7 — hc 가 쓰는 그 id, 기기 이름은 뗌)를 테두리 친 꼬리표로. 꼬리표 색은 그 세션의 상태 색.
+- 줄 오른쪽에 터미널 주소(t7 — hc 가 쓰는 그 id, 기기 이름은 뗌)를 테두리 친 꼬리표로. 주소는 회색, 시간은 세션 상태 색.
 - 하루 넘게 쉰 세션은 이름을 한 단계 흐리게(끄거나 재우지 않는다 — 글자 색만).
 - my-agents: 똑같은 프로그램 아이콘 대신 그 세션이 속한 공간의 색 칩(프로그램이 섞여 있으면 원래 아이콘 그대로).
 - my-agents: 상태가 바뀐 시각을 shared("agent.since") 로 내놓는다 → my-spaces 나무 줄의 '지난 시간'이 같은 값을 쓴다.
@@ -22,6 +22,54 @@ MARK = "[herdr-use row-info]"
 NL = "\n"
 CLONE = "my-agents"  # 레이아웃에서 자기 칸을 찾을 때 쓰는 이름(install_agents_name_only.CLONE 과 같다)
 
+TAGS_JS = r'''
+// 주소는 중립색으로 고정하고 상태는 옆의 시간 태그에만 표시한다.
+const SESSION_TAG_WIDTH = 34;
+// Native text frames: one cycle every two seconds, only while visible.
+const NOW_PERIOD = 2000;
+const NOW_STEPS = 24; // 현재 UI 글꼴에서 now와 한 칸의 합은 가는 공백 24개 폭이다.
+const NOW_FRAMES = Array.from({length: NOW_STEPS}, (_, i) => "\u200a".repeat(NOW_STEPS-i) + "now\u2003now\u2003now");
+function flowingNow() {
+  return div().relative().w(30).h(14).overflow_hidden().child(
+    div().absolute().left(-30).top(0).w(128).h(14).flex().items_center()
+      .whitespace_nowrap().frames(NOW_FRAMES, Math.round(NOW_PERIOD / NOW_FRAMES.length)));
+}
+const DONE_GLOW = { from: 0.38, to: 1, period: 2000, easing: "ease-in-out" };
+function sessionTag(label, color, outline, done = false) {
+  return div().relative().flex_none().h(16).w(SESSION_TAG_WIDTH).rounded(4)
+    .when(!done, el => el.border(1).border_color(outline + "66").bg(outline + "26"))
+    .when(done, el => el.child(div().absolute().inset_0().rounded(4)
+      .border(1).border_color(outline + "99").bg(outline + "38").loop("opacity", DONE_GLOW)))
+    .flex().items_center().justify_center().text_size(10).text_color(color).child(label === "now" ? flowingNow() : label);
+}
+function addressTag(t, address) {
+  return sessionTag(shortAddress(address), t.muted, t.idle ?? t.dim);
+}
+function sessionTime(t, status, since, now) {
+  const light = t.is_dark === false;
+  if (status === "working") return { label: "now", color: light ? "#1655ac" : "#7eb2ff" };
+  if (status === "blocked") return { label: "확인", color: light ? "#ad4800" : "#ff9b52" };
+  const done = status === "done";
+  const label = since > 0 ? elapsed(now - since) : (done ? "끝남" : "—");
+  return { label, color: done ? (light ? "#14733f" : "#6bd697") : t.muted };
+}
+function elapsed(ms) {
+  const m = Math.floor(ms / 60000);
+  if (m < 1) return "<1m";
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  return h < 24 ? `${h}h` : `${Math.floor(h / 24)}d`;
+}
+
+function sessionTags(t, a, since, now) {
+  const time = sessionTime(t, a.status, since, now);
+  const outline = a.status === "idle" ? (t.idle ?? t.dim) : time.color;
+  return h_flex().flex_none().gap(4).items_center()
+    .child(addressTag(t, a.address))
+    .child(sessionTag(time.label, time.color, outline, a.status === "done"));
+}
+'''
+
 # 두 mod 가 같이 쓰는 도우미
 ROW_JS = NL.join([
     "// " + MARK + " 세션 줄 정보(주소·지난 시간·오래 쉰 세션 흐리게). 설치 스크립트 row_info.py 가 넣는다.",
@@ -30,16 +78,7 @@ ROW_JS = NL.join([
     'const HEIGHT_KEY = "spaces.height"; // my-spaces 가 내놓는 자기 칸 높이(px)',
     '// 기기 이름을 뗀 터미널 주소: "server/t7" → "t7"',
     'const shortAddress = (address) => String(address ?? "").split("/").pop();',
-    "// 주소는 테두리 친 꼬리표로 그린다 — 바로 옆 지난 시간(같은 작은 글씨)과 헷갈리지 않게.",
-    "// 바탕·테두리·글자는 그 세션의 상태 색(작업 중·끝남·확인 필요·쉬는 중)을 따른다. 쉬는 중은 글자만 읽기 쉬운 회색.",
-    'const TAG_BG_ALPHA = "26"; // 바탕: 상태 색을 옅게(확인 필요 꼬리표와 같은 세기)',
-    'const TAG_BORDER_ALPHA = "66"; // 테두리',
-    "function addressTag(t, address, status) {",
-    '  const live = status === "working" || status === "done" || status === "blocked";',
-    "  const color = (live ? t[status] : null) ?? t.idle ?? t.dim;",
-    "  return div().flex_none().h(16).px(4).rounded(4).border(1).border_color(color + TAG_BORDER_ALPHA).bg(color + TAG_BG_ALPHA)",
-    "    .flex().items_center().text_size(10).text_color(live ? color : t.muted).child(shortAddress(address));",
-    "}",
+    TAGS_JS,
     "// 하루 넘게 쉬는 중이고 지금 보고 있지 않은 세션",
     'const isStale = (a, since, now) => a.status === "idle" && !a.focused && since > 0 && now - since >= STALE_MS;',
 ])
@@ -196,10 +235,6 @@ AGENTS_PATCHES = [
     ("      const pic = icon(a.program, 16, t.foreground);" + NL + "      const more = detail.get(a.address);",
      "      const pic = mixed ? icon(a.program, 16, t.foreground) : spaceChip(t, a);" + NL
      + "      const more = detail.get(a.address);"),
-    # 터미널 주소(기기 이름 표시 바로 뒤)
-    (".when(Boolean(machine), el => el.child(div().text_size(10).text_color(t.dim).child(machine)))",
-     ".when(Boolean(machine), el => el.child(div().text_size(10).text_color(t.dim).child(machine)))" + NL
-     + "        .child(addressTag(t, a.address, a.status))"),
     # 지난 시간 나눠 쓰기 + 높이 맞춤
     ("    this.migratingPins = new Set();" + NL,
      "    this.migratingPins = new Set();" + NL

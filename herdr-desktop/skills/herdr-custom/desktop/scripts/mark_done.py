@@ -1,4 +1,4 @@
-"""Agents 줄 우클릭 → 「끝남으로 표시」(슬랙 '읽지 않음으로 표시' 같은 것) — my-agents 에 넣는다.
+"""세션 상세 카드의 「끝남으로 표시」와 세 칸 스위치가 없는 Agents용 우클릭 메뉴.
 
 앱은 세션을 열면 터미널 이름표 herdr.seen=<본 턴 번호> 를 붙이고, 이 값이 turn 과 같으면 '쉬는 중'으로 보인다.
 seen 을 turn-1 로 내리면 앱을 다시 켜지 않아도 Agents·Spaces·상단 탭이 다시 '끝남'이 된다(이름표를 지우기만
@@ -17,25 +17,29 @@ from patchlib import HERDR_IMPORT, apply_patches, ensure_imports
 MARK = "[herdr-use mark-done]"
 NL = "\n"
 
-MARK_JS = NL.join([
-    "",
-    "// " + MARK + " Agents 줄 우클릭 → 「끝남으로 표시」. 설치 스크립트 mark_done.py 가 넣는다.",
-    "// 앱은 이름표 herdr.seen 이 turn 보다 작으면 '끝남'으로 다시 보여 준다 → seen=turn-1 을 붙인다.",
-    "async function markDone(address) {",
-    "  let turn = NaN;",
-    "  try {",
-    '    const r = await hc(["get", address, "--json"]);',
-    '    if (r.code !== 0) return "세션을 읽지 못했습니다";',
-    "    turn = Number(JSON.parse(r.stdout)?.turn);",
-    "  } catch (_e) {",
-    '    return "세션을 읽지 못했습니다";',
-    "  }",
-    '  if (!Number.isFinite(turn) || turn < 1) return "아직 끝난 턴이 없습니다";',
-    '  const w = await hc(["label", address, `herdr.seen=${turn - 1}`]);',
-    '  return w.code === 0 ? null : "이름표를 바꾸지 못했습니다";',
-    "}",
-    "",
-])
+MARK_JS = "// " + MARK + " 세션 확인 상태 변경" + NL + r"""
+function canMarkDone(a) {
+  return a?.status === "idle" && !a.focused;
+}
+async function markDone(address) {
+  try { return await updateSeenLabel(address); }
+  catch { return "세션 연결을 확인해 주세요."; }
+}
+async function updateSeenLabel(address) {
+  const result = await hc(["get", address, "--json"]);
+  if (result.code !== 0) return "세션을 읽지 못했습니다";
+  const current = JSON.parse(result.stdout);
+  const turn = Number(current.turn);
+  if (!Number.isSafeInteger(turn) || turn < 1) return "아직 끝난 턴이 없습니다";
+  const live = agents().find(x => x.address === address);
+  const state = current.status?.state;
+  const alreadySeen = state === "done" && Number(current.labels?.["herdr.seen"]) === turn;
+  if (!canMarkDone(live) || (state !== "idle" && !alreadySeen))
+    return "세션 상태가 바뀌었습니다.";
+  const saved = await hc(["label", address, `herdr.seen=${turn - 1}`]);
+  return saved.code === 0 ? null : "세션 표시를 바꾸지 못했습니다.";
+}
+"""
 
 # 우클릭 팝업(이 mod 를 props.agentMenu = { address, status, focused } 로 다시 연 것)
 MENU_METHOD = NL.join([
@@ -82,6 +86,7 @@ MENU_METHOD = NL.join([
 RIGHT_CLICK = NL.join([
     '        .on_click(() => run("pane.focus", { pane: a.pane }))',
     "        .on_mouse_down(\"right\", (_e, cx) => {",
+    "          if (switchOn()) return; // 세 칸 스위치에서는 상세 카드로 이동",
     "          cx.stop_propagation();",
     '          openOverlay({ mod: "agents", kind: "popup", width: 240, height: 90, props: { agentMenu: { address: a.address, status: a.status, focused: a.focused } } });',
     "        })",

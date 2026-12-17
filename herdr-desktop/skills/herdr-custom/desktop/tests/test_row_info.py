@@ -91,7 +91,7 @@ def test_apply_agents_adds_every_piece():
     assert "this.changed[a.address] = { s, at: known ? appAt : now };" in out
     assert "{ s, at: now }" not in out
     assert "const pic = mixed ? icon(a.program, 16, t.foreground) : spaceChip(t, a);" in out
-    assert ".child(machine)))\n        .child(addressTag(t, a.address, a.status))" in out  # 기기 이름 바로 뒤
+    assert "function sessionTags(" in out
     assert out.count("this.shareSince(list);") == 2  # 그릴 때마다 + sinceTick 에서 부르고, 안에서 바뀐 때만 쓴다
     assert "this.fitWant = this.contentHeight(groups, list, all, collapsed);" in out
     assert "cx.timer.every(FIT_TICK_MS, () => this.fitTick());" in out
@@ -156,23 +156,36 @@ def test_stale_and_short_address():
 
 
 @pytest.mark.skipif(not NODE, reason="node 없음")
-def test_address_tag_follows_status_color():
-    out = node("\n".join([
-        "const el = () => { const o = { calls: {} }; for (const k of ['flex_none', 'h', 'px', 'rounded', 'border', 'border_color', 'bg', 'flex', 'items_center', 'text_size', 'text_color', 'child'])",
-        "  o[k] = (v) => { o.calls[k] = v; return o; }; return o; };",
-        "const div = el;",
-        row_info.ROW_JS,
-        'const t = { working: "#111111", done: "#222222", blocked: "#333333", idle: "#444444", dim: "#555555", muted: "#666666" };',
-        "const pick = (status, theme = t) => { const c = addressTag(theme, 'server/t7', status).calls; return [c.bg, c.border_color, c.text_color, c.child]; };",
-        "console.log(JSON.stringify([pick('working'), pick('done'), pick('blocked'), pick('idle'), pick(undefined), pick('idle', { dim: '#555555', muted: '#666666' }), TAG_BG_ALPHA, TAG_BORDER_ALPHA]));",
-    ]))
-    working, done, blocked, idle, unknown, no_idle, bg, border = json.loads(out)
-    assert working == ["#111111" + bg, "#111111" + border, "#111111", "t7"]
-    assert done == ["#222222" + bg, "#222222" + border, "#222222", "t7"]
-    assert blocked == ["#333333" + bg, "#333333" + border, "#333333", "t7"]
-    assert idle == ["#444444" + bg, "#444444" + border, "#666666", "t7"]  # 쉬는 중: 회색 바탕, 글자는 읽기 쉬운 색
-    assert unknown == idle  # 상태를 모르면 쉬는 중처럼
-    assert no_idle == ["#555555" + bg, "#555555" + border, "#666666", "t7"]  # 테마에 idle 색이 없으면 dim
+def test_tags_have_fixed_width_and_only_done_background_pulses():
+    node(row_info.ROW_JS + r"""
+import assert from "node:assert/strict";
+function div() {
+  const data = {children: []};
+  const el = new Proxy({}, {get: (_, k) => k === "data" ? data : (...args) => {
+    if (k === "when") { if (args[0]) args[1](el); }
+    else if (k === "child") data.children.push(args[0]);
+    else data[k] = args;
+    return el;
+  }});
+  return el;
+}
+const h_flex = div;
+const t = {muted:"gray",idle:"#444444"};
+for (const [status,label,color] of [["working","now","#7eb2ff"],["done","3h","#6bd697"],["blocked","확인","#ff9b52"],["idle","3h","gray"]]) {
+  const tags = sessionTags(t,{status,address:"server/t7"},1000,10801000).data.children;
+  const [addr,time] = tags.map(el => el.data);
+  assert.deepEqual(addr.w,[34]);
+  assert.deepEqual(time.w,[34]);
+  assert.deepEqual(addr.children,["t7"]);
+  assert.deepEqual(addr.text_color,["gray"]);
+  assert.deepEqual(time.text_color,[color]);
+  assert.equal(time.loop,undefined);
+  if (status==="done") assert.equal(time.children[0].data.loop[1].period,2000);
+  else assert.equal(time.children.length,1);
+  if (status==="working") assert.equal(time.children[0].data.children[0].data.frames[0].length,24);
+  else assert.equal(time.children.at(-1),label);
+}
+""")
 
 
 @pytest.mark.skipif(not NODE, reason="node 없음")
@@ -349,7 +362,7 @@ def test_builds_from_real_sources(tmp_path):
     assert versions
     for v in versions:
         for name, build, marks in (("agents", agents_mod.build, ("spaceChip(t, a)", "fitTick()", "isStale(a, when, now)")),
-                                   ("spaces", spaces_tree.build, ("this.rollup(w, t)", "BARE_ROW_H", "addressTag(t, a.address, a.status)"))):
+                                   ("spaces", spaces_tree.build, ("this.rollup(w, t)", "BARE_ROW_H", "sessionTags(t, a, since, now)"))):
             path = os.path.join(SRC_DIR, v, name + ".js")
             if not os.path.exists(path):
                 continue

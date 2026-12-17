@@ -64,9 +64,10 @@ def test_mark_js_behaviour(tmp_path):
     """markDone 이 seen=turn-1 을 붙이고, 끝난 턴이 없거나 읽기 실패면 이유를 돌려준다."""
     js = tmp_path / "check.mjs"
     js.write_text("\n".join([
+        "const agents = () => [{ address: 'pc/t5', status: 'idle' }];",
         "let calls = [], turn = 5, fail = false;",
         "const hc = async (args) => { calls.push(args.join(' ')); if (fail) return { code: 1, stdout: '' };",
-        "  return args[0] === 'get' ? { code: 0, stdout: JSON.stringify({ turn }) } : { code: 0, stdout: '' }; };",
+        "  return args[0] === 'get' ? { code: 0, stdout: JSON.stringify({ turn, status: {state: 'idle'} }) } : { code: 0, stdout: '' }; };",
         mark_done.MARK_JS,
         "let bad = 0; const eq = (a, b, l) => { if (a !== b) { bad++; console.log('FAIL', l, a, b); } };",
         "eq(await markDone('pc/t5'), null, 'ok');",
@@ -75,5 +76,5 @@ def test_mark_js_behaviour(tmp_path):
         "fail = true; eq(await markDone('t1'), '세션을 읽지 못했습니다', 'fail');",
         "process.exit(bad ? 1 : 0);",
     ]), encoding="utf-8")
-    r = subprocess.run(["node", str(js)], capture_output=True, text=True)
+    r = subprocess.run(["node", str(js)], capture_output=True, text=True, encoding="utf-8")
     assert r.returncode == 0, r.stdout + r.stderr

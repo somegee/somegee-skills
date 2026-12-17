@@ -95,7 +95,7 @@ def test_spaces_rows_take_since_from_since_of_which_also_reads_app_since():
     """스위치가 켜지면 my-agents 는 stack 의 안 보이는 칸이라 공유값(agent.since)이 낡을 수 있다.
     my-spaces 줄·카드의 지난 시간은 sinceOf 에서 오고, sinceOf 는 앱 값(a.since)도 본다(늦은 쪽)."""
     spaces_rows = "".join(new for _o, new in ss.SPACES_PATCHES)
-    assert "rowCard(t, a, { name: nm, msg, since, now })" in spaces_rows  # 카드도 줄과 같은 since
+    assert "rowCard(t, a, { name: nm, msg, since, now, close: a.pane ? closeButton(t, a) : null })" in spaces_rows  # 카드도 줄과 같은 since
     assert "const since = this.sinceOf(a);" in spaces_tree.METHODS  # 줄의 since 는 sinceOf
     method = re.search(r"  sinceOf\(a\) \{\n.*?\n  \}\n", spaces_tree.METHODS, re.S).group(0)
     assert "Math.max(" in method and "a.since" in method
@@ -187,3 +187,40 @@ assert.deepEqual(spaceAgentIcon({icon:"glyph",tint:true}, "gray"), ["glyph",13,"
 """
     subprocess.run([NODE, "-"], input=ss.DISPLAY_NAME_JS + spaces_tree.SPACE_ICON_JS + script,
                    text=True, encoding="utf8", check=True)
+
+
+@pytest.mark.skipif(not NODE, reason="node missing")
+def test_card_actions_revalidate_target_and_require_two_clicks():
+    import mark_done
+
+    script = mark_done.MARK_JS + ss.CARD_JS + ss.SPACE_CLOSE_JS + r'''
+const assert = require("node:assert/strict");
+const a={address:"t7",pane:"p7",status:"idle"}, b={address:"remote/t7",pane:"remote/p7",status:"idle"};
+let live=[a,b], calls=[], timers=[], now=10;
+const agents=()=>live;
+const run=(...args)=>calls.push(args);
+const cx={notify(){},timer:{after(ms,cb){assert.equal(ms,3000);timers.push(cb)}}};
+Date.now=()=>now;
+tryClosePane(a,cx);
+tryClosePane(b,cx);
+assert.deepEqual(calls,[]);
+timers[0](cx);
+tryClosePane(b,cx);
+assert.deepEqual(calls.pop(),["pane.close",{pane:b.pane}]);
+tryClosePane(a,cx);cancelClose(a,cx);tryClosePane(a,cx);
+now+=3001;tryClosePane(a,cx);
+live=[b];tryClosePane(a,cx);
+assert.deepEqual(calls,[]);
+assert.equal(canMarkDone({...a,focused:true}),false);
+assert.equal(canMarkDone({...a,status:"working"}),false);
+let seen=5;
+const hc=async args=>{calls.push(args);return {code:0,stdout:JSON.stringify({turn:5,status:{state:"done"},labels:{"herdr.seen":seen}})}};
+(async()=>{
+  assert.equal(await markDone(b.address),null);
+  assert.deepEqual(calls.pop(),["label",b.address,"herdr.seen=4"]);
+  seen=4;
+  assert.ok(await markDone(b.address));
+  assert.equal(calls.filter(args=>args[0]==="label").length,0);
+})().catch(e=>{console.error(e);process.exitCode=1});
+'''
+    subprocess.run([NODE, "-"], input=script, text=True, encoding="utf8", check=True)

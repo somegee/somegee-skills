@@ -57,7 +57,7 @@ assert.equal(list[1].items[0].color,"#444444");
 assert.deepEqual(new Fake().draw(rows,true),["A","B"]);
 """ % (group, draw)
     subprocess.run([NODE, "-"], input=script, text=True, encoding="utf8", check=True)
-    assert ".child(addressTag(t, a.address, a.status))" in methods
+    assert ".child(sessionTags(t, a, since, now))" in methods
     assert "this.spaceFrame(this.keptRow(g, t)" in methods
 
 

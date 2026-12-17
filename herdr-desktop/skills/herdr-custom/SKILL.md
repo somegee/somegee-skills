@@ -9,6 +9,12 @@ argument-hint: "[내세팅|설치|상태]"
 > herdr 자체 사용법(`hc` 명령, machine add, 연결)은 여기 적지 않는다 — `hc --help`, `hc <명령> --help`, `herdr-app --help`, `herdr-app commands`가 원천이다. 여기엔 **커스텀(앱 mod·레이아웃·키·설정)과 그 함정**만 있다.
 > 서버 재설치 때 herdr 관련 손볼 것(PATH, 환경변수 물려받기, 서버 → PC SSH)은 `homeserver-recovery` 3.8b, 웹 서버 터미널의 `hc run` 이름표는 `somegee-front-dev`에 있다(2026-11-18 옮김).
 
+
+## 세션 태그와 상세 카드 (0.30.0)
+
+공간·상태·최근의 세션 줄에 번호와 시간을 같은 너비로 표시한다. 작업 중은 파란 now가 흐르고, 완료 시 초록색 시간 태그의 배경과 테두리가 2초마다 은은하게 밝아진다. 확인 필요는 주황색, 쉬는 중은 회색이다.
+세션 위에 마우스를 올리면 다른 쉬는 세션의 상태 줄에 「끝남으로 표시」가 나온다. 공간 탭의 「세션 닫기」는 같은 버튼을 3초 안에 두 번 눌러야 동작한다. 분할한 탭에서는 해당 패널만 닫는다.
+
 ## 이 스킬의 파일 찾기
 
 플러그인 설치본은 버전마다 폴더가 바뀐다. 최신 폴더를 이렇게 찾는다(`sort -V` 필수 — 그냥 `ls`는 글자 순서라 0.10.0보다 0.9.x를 고른다):
@@ -58,7 +64,7 @@ K="$(ls -d ~/.claude/plugins/cache/*/herdr-desktop/*/skills/herdr-custom 2>/dev/
 |---|---|---|
 | `title-sync` | 기본 레이아웃을 내 것(`my-<이름>`)으로 복제(나머지가 이 위에 얹힘) + `/rename`·Claude 자동 제목 → 상단 탭 이름 | `install_title_sync.py` |
 | `image-paste` | Ctrl+Shift+V 그림 붙여넣기 (image-paste mod + `clipimg.exe`) — **키를 받는 mod** | `install_image_paste.py` |
-| `my-agents` | 좌하단 Agents: 세션명만 + 작업 중이면 "지금 하는 일" + **줄 우클릭 「끝남으로 표시」**(슬랙 '읽지 않음으로 표시'처럼 쉬는 중 세션을 다시 끝남으로, 0.15.0 — `mark_done.py`) + 줄마다 공간 색 칩(프로그램이 섞여도 칩, 아이콘은 옆에 작게 — 0.23.0)·터미널 주소(`t7`), 하루 넘게 쉰 세션 흐리게, **칸 높이는 내용만큼만**(`layout.resize`, 두 목록 합의 절반까지 — 정렬 메뉴 「높이를 내용에 맞춤」으로 끔, 0.22.0 — `row_info.py`) + **사이드바 세 칸 스위치**(Spaces·Agents 를 한 칸 stack 으로 합치고 위에 `공간 · 상태 · 최근` 스프링 알약 + 기기·「일하는 것만」 거르기, 세션 줄에 마우스를 올리면 오른쪽 카드 — 0.23.0, `sidebar_switch.py`·`assets/sidebar-switch`) | `install_agents_name_only.py` |
+| `my-agents` | 좌하단 Agents: 세션명만 + 작업 중이면 "지금 하는 일" + **카드 상태 줄 「끝남으로 표시」**(슬랙 '읽지 않음으로 표시'처럼 쉬는 중 세션을 다시 끝남으로, 0.15.0 — `mark_done.py`) + 줄마다 공간 색 칩(프로그램이 섞여도 칩, 아이콘은 옆에 작게 — 0.23.0)·터미널 주소(`t7`), 하루 넘게 쉰 세션 흐리게, **칸 높이는 내용만큼만**(`layout.resize`, 두 목록 합의 절반까지 — 정렬 메뉴 「높이를 내용에 맞춤」으로 끔, 0.22.0 — `row_info.py`) + **사이드바 세 칸 스위치**(Spaces·Agents 를 한 칸 stack 으로 합치고 위에 `공간 · 상태 · 최근` 스프링 알약 + 기기·「일하는 것만」 거르기, 세션 줄에 마우스를 올리면 오른쪽 카드 — 0.23.0, `sidebar_switch.py`·`assets/sidebar-switch`) | `install_agents_name_only.py` |
 | `resume-all` | 우상단 `Resume` 버튼(Files 왼쪽, my-tabs 안) → 팝업: 재부팅·core 재시작 뒤 **셸만 남은 Claude 세션**을 골라 각 탭에 `claude --resume <id> [권한 옵션]` 입력(탭 자리·이름 그대로). 마지막 답변 시각·권한 모드 배지, 권한 옵션은 기록에서 자동 판별, 시작 폴더가 다르면 옮겨서 엶. 줄마다 `삭제`(일부러 끈 세션을 목록에서 뺌 — 0.12.0). 이 PC 터미널만(0.9.2) | `install_resume_all.py` |
 | `claude-notes` | 우상단 `Notes` 버튼(Files 왼쪽, my-tabs 안) → **오른쪽 패널**(Files·Changes 와 같은 stack `panel-body` 칸)에 지금 보고 있는 Claude·Codex 세션의 notes 탭(목표·할 일·결과물·메모, 보기만, 2초마다 다시 읽음). 그 세션이 만든 탭 먼저, 다른 세션 탭은 펼쳐서. 다른 공간으로 가도 열린 채이고 Notes 버튼으로만 접힌다(원본은 패널을 공간마다 기억해 되돌림 — 0.16.1). 원격 기기 탭은 그 기기에서 읽는다. notes 플러그인 0.22.0+ 는 herdr 안에서 TUI 옆 창을 저절로 안 열므로(설정 `hideInHerdr`) 이것으로 본다(0.16.0) | `install_claude_notes.py` |
 | `claude-branch` | 우상단 `Branch` 버튼(Files 왼쪽, my-tabs 안) → 지금 보고 있는 Claude·Codex 세션을 **바로 오른쪽 새 탭**에 `claude --resume <id> --fork-session`(대화 복사 = `/branch` 와 같은 일)으로 연다. 갈래 이름은 `--name "<원래 이름>_br"`(겹치면 `_br2` …). 지금 탭은 원래 세션 그대로라 두 갈래를 다 쓴다(`/branch` 는 지금 창이 갈래로 넘어가 원래 세션을 따로 resume 해야 했음). 지금 claude 의 권한·모델 옵션을 물려줌, Claude 가 일하는 중에도 됨, 서버 등 **다른 기기 탭도 됨**(0.20.3 — 갈래는 그 기기 공간에 열려 웹 관제 화면에도 보임) | `install_claude_branch.py` |
@@ -66,7 +72,7 @@ K="$(ls -d ~/.claude/plugins/cache/*/herdr-desktop/*/skills/herdr-custom 2>/dev/
 | `my-tabs` | 상단 탭: 이름 없는 Claude 탭은 `Claude Code`(앱 0.1.16부터는 원본 `label()`이 프로그램 이름·Claude 실시간 제목을 보여서 그대로 둠) + 끌 때 점선 + **x는 두 번 눌러 닫기**(첫 번째엔 빨간 바탕, 3초 안에 한 번 더 — 0.9.0) + resume-all이 있으면 우상단 `Resume` 버튼(이어할 세션이 있으면 강조 + 개수) + claude-notes가 있으면 `Notes` 버튼 + claude-branch가 있으면 `Branch` 버튼 | `install_tabs_agent_name.py` |
 | `newtab-key` | Ctrl+N → 앱 자체 `tab.new`(새 터미널 탭). mod 없이 keys.json 한 줄. 예전 `ccd-key`(Ctrl+N → ccd 새 Claude 탭, 키를 받는 mod)가 남아 있으면 치운다(0.9.0 — 키가 자주 안 먹어서 뺌) | `install_newtab_key.py` |
 | `nav-history` | **마우스 옆 버튼(뒤로·앞으로)** 과 **맨 위 띠 왼쪽 ← → 아이콘**(슬랙처럼, 0.21.0 — 우리 mod `top-bar`, 레이아웃 맨 위 32px `window_drag` 칸. 시스템 제목 표시줄을 끄고(맨 바깥 `titlebar: none`) 창 버튼도 띠가 그림 → my-tabs 는 `NAV_PATCHES` 로 탭 줄 창 버튼을 끔. 레이아웃 손보기는 `top_bar.py`, 빼면 넣기 전 모양으로)으로 방금 보던 세션·탭·공간(과 오른쪽 Files·Changes 패널)을 오간다(0.20.0). **키는 걸지 않는다**(사용자 결정 2026-12-09 — Alt+Shift+←/→ 가 안 먹음, 0.19.x 가 건 키는 설치·제거 때 걷어냄). 원본 `dawidope/herdr-nav-history` 0.2.0(MIT)을 commit `94615d5` 로 **고정해 `assets/nav-history/` 에 원본 그대로** 둔다(`UPSTREAM.json` 의 해시를 테스트가 지킴 — 고치지 않고, 올릴 땐 새 코드를 검토한 뒤 같이 바꿈). 앱 0.1.16 미만이면 설치를 막는다. 설치만으로는 안 켜지고 **← → 아이콘을 처음 누르면 아이콘이 켠다**(0.20.1, 팔레트 `Nav history: start` 와 같은 start 역할 — 0.20.0 은 '모르는 명령' 알림만 떴음). 상태 줄 괄호에 켜짐·아직 안 켬·꺼 둠. 창 버튼이 두 벌 안 되게 my-tabs 가 필요하다 | `install_nav_history.py` |
-| `my-spaces` | 좌상단 Spaces: 공간 이름과 세션을 둥근 테두리로 묶고 활성 공간에는 순위 색 표시(0.29.0), ▾/▸로 펼치기 + 상태·하는 일, 누르면 그 창으로, 다른 공간으로 끌어 옮기기(같은 기기만), 같은 공간 안 순서 바꾸기(`tab.move`, 0.7.2), 세션 0개 공간을 빈 줄로 남기기 + 세션 줄에 터미널 주소(`t7`)·지난 시간, 하루 넘게 쉰 세션 흐리게, 접힌 공간 줄에 세션 수·가장 급한 상태, 기기 줄에 세션 수, 세션 없는 공간 줄은 낮고 흐리게(0.22.0) | `install_spaces_tree.py` |
+| `my-spaces` | 공간 카드의 세션 닫기는 같은 버튼을 3초 안에 두 번 누를 때만 실행하며 버튼을 벗어나면 취소(0.30.0). 좌상단 Spaces: 공간 이름과 세션을 둥근 테두리로 묶고 활성 공간에는 순위 색 표시(0.29.0), ▾/▸로 펼치기 + 상태·하는 일, 누르면 그 창으로, 다른 공간으로 끌어 옮기기(같은 기기만), 같은 공간 안 순서 바꾸기(`tab.move`, 0.7.2), 세션 0개 공간을 빈 줄로 남기기 + 세션 줄에 터미널 주소(`t7`)·지난 시간, 하루 넘게 쉰 세션 흐리게, 접힌 공간 줄에 세션 수·가장 급한 상태, 기기 줄에 세션 수, 세션 없는 공간 줄은 낮고 흐리게(0.22.0) | `install_spaces_tree.py` |
 | `app-settings` | 앱 설정 `settings.json`의 두 항목만: 어두운 화면(`appearance: dark`) + 사용 통계 안 보냄(`telemetry: false`). 되돌리면 적용 전 값 | `install_app_settings.py` |
 
 my-agents·my-tabs·my-spaces는 '끝남' 세션을 눌러 봐도 끝남으로 보이다가 **다른 세션을 누를 때** '쉬는 중'으로 바꾼다(done-hold, 0.7.0 — 표시만 늦춤).
@@ -170,7 +176,7 @@ Claude는 `/rename` 이름을 **창 제목**으로 내보내고, 서버 herdr-co
 엔진 상태 `done` = "사용자가 안 보는 사이 끝남". 엔진 상태는 `done`으로 남고, '봤음'은 이름표로 따로 둔다.
 - **앱**: 앱이 탭을 보면 엔진 터미널에 이름표 `herdr.seen=<본 턴 번호>`를 붙인다 → `turn`과 같으면 봤음. 엔진 이름표라 서버에서도 `hc get --json`의 `labels`로 보인다(앱 실행 파일에도 이 이름이 있다).
 - **다른 화면(웹 관제 등)**: 이 이름표를 읽으면 앱에서 본 끝남을 쉬는 중으로 보일 수 있고, 그 화면에서 봤을 때 `hc label <t> herdr.seen=<turn>`으로 올리면 앱과 맞춰진다. 앱이 남이 올린 이름표를 따르는지는 아직 확인 안 됨.
-- **끝남으로 되돌리기(0.15.0, 회사 PC 앱 0.1.18 실측)**: `hc label <t> herdr.seen=<turn-1>`이면 앱을 다시 켜지 않아도 Agents·Spaces·상단 탭이 다시 끝남이 된다(원격 기기 세션 `macmini/t2`도 같음) — 앱은 남이 바꾼 이름표를 따른다. 이름표를 지우기만(`herdr.seen=`) 하면 화면이 안 바뀐다. 지금 보고 있는 세션에 붙이면 앱이 곧바로 다시 봤음으로 붙인다. 앱의 Agents 우클릭 「끝남으로 표시」(1갈래 my-agents)가 이것이다.
+- **끝남으로 되돌리기(0.15.0, 회사 PC 앱 0.1.18 실측)**: `hc label <t> herdr.seen=<turn-1>`이면 앱을 다시 켜지 않아도 Agents·Spaces·상단 탭이 다시 끝남이 된다(원격 기기 세션 `macmini/t2`도 같음) — 앱은 남이 바꾼 이름표를 따른다. 이름표를 지우기만(`herdr.seen=`) 하면 화면이 안 바뀐다. 지금 보고 있는 세션에 붙이면 앱이 곧바로 다시 봤음으로 붙인다. 앱의 Agents 상세 카드 「끝남으로 표시」(1갈래 my-agents)가 이것이다.
 - 언제 '봤음'으로 치나: **done 세션을 연 순간이 아니라, 열어 본 뒤 다른 세션을 누를 때.** 앱은 1갈래 done-hold로 표시만 늦춘다. 다른 화면도 같은 규칙을 따르는 게 좋다(페이지를 그냥 떠나면 기록 안 함).
 
 ## 2-4. 세션 이름표 훅 — `hooks/label_session.py`

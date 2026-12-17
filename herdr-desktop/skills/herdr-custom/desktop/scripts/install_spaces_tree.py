@@ -108,15 +108,6 @@ function statusMark(t, s) {
   return div().size(7).mx(3).flex_none().rounded(4).bg(s === "done" ? (t.done ?? t.dim) : t.dim + "00");
 }
 
-// 지난 시간(Agents 목록과 같은 표기)
-function elapsed(ms) {
-  const m = Math.floor(ms / 60000);
-  if (m < 1) return "<1m";
-  if (m < 60) return `${m}m`;
-  const h = Math.floor(m / 60);
-  return h < 24 ? `${h}h` : `${Math.floor(h / 24)}d`;
-}
-
 // 접힌 공간 줄에 붙는 상태 표시: 확인 필요는 좁은 ! 칸, 나머지는 세션 줄과 같은 표시
 function rollMark(t, s) {
   if (s === "blocked") return div().size(14).flex_none().rounded(4).bg(t.blocked + "26").text_size(10.5).font_bold().text_color(t.blocked).flex().items_center().justify_center().child("!");
@@ -279,9 +270,7 @@ METHODS = r'''
         .child(v_flex().flex_1().min_w(0)
           .child(div().truncate().text_color(on ? t.foreground : stale ? t.dim : t.muted).child(sessionName(tabs.get(a.tab), leads.get(a.tab), a)))
           .when(Boolean(msg), (el) => el.child(div().truncate().text_size(11).text_color(t.dim).child(msg))))
-        .child(addressTag(t, a.address, a.status))
-        .when(since > 0, (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(elapsed(now - since))))
-        .child(statusMark(t, a.status));
+        .child(sessionTags(t, a, since, now));
     });
   }
 
