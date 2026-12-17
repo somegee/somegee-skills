@@ -239,6 +239,19 @@ METHODS = r'''
     return v_flex().flex_none().pb(5).child(frame);
   }
 
+  // tab.move moves the whole tab, including all of its split panes.
+  dropMarker(list) {
+    if (!this.dropRow) return null;
+    const from = list.findIndex(a => a.address === this.dragAgent);
+    const to = list.findIndex(a => a.address === this.dropRow);
+    if (from < 0 || to < 0 || list[from].tab === list[to].tab) return null;
+    const after = from < to;
+    const step = after ? 1 : -1;
+    let edge = to;
+    while (list[edge + step] && list[edge + step].tab === list[to].tab) edge += step;
+    return { address: list[edge].address, after };
+  }
+
   sessionRows(w, t) {
     if (!this.isOpen(w)) return [];
     const list = this.sessionsOf(w);
@@ -246,6 +259,7 @@ METHODS = r'''
     const { leads, byAddress } = this.leads();
     const msgs = this.agentMsgs();
     const tabs = new Map((w.tabs ?? []).map((tab) => [tab.id, tab]));
+    const marker = this.dropMarker(list);
     const shown = focused()?.agent;
     const now = Date.now();
     return list.map((a) => {
@@ -258,9 +272,12 @@ METHODS = r'''
         .when(on, (el) => el.bg(t.raised))
         .hover((s) => s.bg(t.hover))
         .when(this.dragAgent === a.address && (this.dropOver || this.dropRow), (el) => el.opacity(0.5))
-        .when(this.dropRow === a.address, (el) => el.border(1.5).border_dashed().border_color(t.accent).bg(t.hover))
+        .when(marker?.address === a.address, (el) => {
+          const line = div().absolute().left(6).right(6).h(2).border_t(2).border_dashed().border_color(t.accent);
+          return el.relative().child(marker.after ? line.bottom(0) : line.top(0));
+        })
         .on_mouse_down("left", () => { this.dragAgent = a.address; this.dropOver = null; this.dropRow = null; })
-        .on_mouse_move((_e, cx) => { this.dragOver(w, cx); this.rowOver(a, cx); })
+        .on_mouse_move((_e, cx) => this.dragOver(w, cx, a))
         .on_mouse_up("left", (_e, cx) => {
           if (this.dropRow === a.address) this.reorder(a, w, cx);
           else if (this.dropOver) this.drop(w, cx);
@@ -317,12 +334,14 @@ METHODS = r'''
     return (src?.machine ?? null) === (w.machine ?? null);
   }
 
-  dragOver(w, cx) {
+  dragOver(w, cx, row = null) {
     if (!this.dragAgent) return;
-    if (this.dropRow !== null) this.dropRow = null; // left the session rows: rowOver sets it again
+    const source = row && agents().find(a => a.address === this.dragAgent);
+    const target = source && source.space === row.space && source.tab !== row.tab ? row.address : null;
     const over = this.canDrop(w) ? w.id : null;
-    if (this.dropOver !== over) {
+    if (this.dropOver !== over || this.dropRow !== target) {
       this.dropOver = over;
+      this.dropRow = target;
       cx.notify();
     }
   }
@@ -334,17 +353,6 @@ METHODS = r'''
     this.dropOver = null;
     this.dropRow = null;
     return had;
-  }
-
-  // hovering another session row of the same space = reorder drop target
-  rowOver(a, cx) {
-    if (!this.dragAgent) return;
-    const d = agents().find((x) => x.address === this.dragAgent);
-    const over = d && d.address !== a.address && d.space === a.space ? a.address : null;
-    if (this.dropRow !== over) {
-      this.dropRow = over;
-      cx.notify();
-    }
   }
 
   // move dragged session's tab to the drop row's tab position (app tab.move, same space only)

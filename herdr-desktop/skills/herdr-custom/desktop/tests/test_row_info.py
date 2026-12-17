@@ -23,6 +23,28 @@ from featurelib import PatchError  # noqa: E402
 NODE = shutil.which("node")
 SRC_DIR = os.environ.get("HERDR_MOD_SRC")
 
+
+@pytest.mark.skipif(not NODE, reason="Node required")
+def test_session_drop_marker_follows_tab_move_and_split_tabs():
+    method = re.search(r"  dropMarker\(list\) \{\n.*?\n  \}", spaces_tree.METHODS, re.S)
+    assert method
+    result = node("class Spaces {\n" + method.group(0) + r"""
+    }
+    const view = new Spaces();
+    const list = ["a", "b", "b", "c"].map((tab, address) => ({tab, address: String(address)}));
+    function marker(from, to) {
+      view.dragAgent = from;
+      view.dropRow = to;
+      return view.dropMarker(list);
+    }
+    console.log(JSON.stringify([marker("0","1"), marker("3","2"), marker("1","2"),
+      marker("3","0"), marker("0","3"), marker("0",null), marker("x","2")]));
+    """)
+    assert json.loads(result) == [
+        {"address": "2", "after": True}, {"address": "1", "after": False}, None,
+        {"address": "0", "after": False}, {"address": "3", "after": True}, None, None,
+    ]
+
 # 기본 agents mod 에서 row_info 패치가 짚는 문장만 모은 것
 SRC = "\n".join([
     'import { agents, run, theme, shared, openOverlay } from "herdr";',
