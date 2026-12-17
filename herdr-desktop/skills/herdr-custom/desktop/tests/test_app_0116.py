@@ -4,9 +4,7 @@
   HERDR_MOD_SRC=<폴더> python -m pytest desktop/tests/test_app_0116.py
   <폴더>/<판 이름>/tabs.js·spaces.js (판 이름은 아무거나, 예: v115·v116) — 판마다 패치가 끝까지 걸리고 node --check 통과
 """
-import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -22,42 +20,45 @@ NODE = shutil.which("node")
 SRC = os.environ.get("HERDR_MOD_SRC")
 
 
-def drawn_span_js() -> str:
-    m = re.search(r"  drawnSpan\(w, collapsed\) \{\n.*?\n  \}\n", spaces_tree.METHODS, re.S)
-    assert m, "METHODS 에 drawnSpan 이 없음"
-    return m.group(0)
-
-
-def active_at_expr() -> str:
-    """TREE_PATCHES 가 0.1.16 원본에 넣는 activeAt 계산 줄."""
-    for entry in spaces_tree.TREE_PATCHES:
-        for _old, new in entry if isinstance(entry, list) else [entry]:
-            m = re.search(r"this\.activeAt = (.*);", new)
-            if m:
-                return m.group(1)
-    raise AssertionError("activeAt 패치가 없음")
-
-
 @pytest.mark.skipif(not NODE, reason="node 없음")
-@pytest.mark.parametrize("collapsed, expect", [
-    (False, 4),  # A 행 + A 세션 2줄 + B 행(접힘) → C 는 다섯 번째(4)
-    (True, 2),  # 좁은 화면(compact)은 공간마다 한 줄
-])
-def test_active_at_counts_open_session_rows(collapsed, expect):
+def test_space_group_is_one_scroll_item_even_when_open_or_empty():
+    methods = spaces_tree.METHODS
+    group = methods[methods.index("  spaceGroup("):methods.index("  sessionRows(")]
+    draw = next(new for old, new in (x for x in spaces_tree.TREE_PATCHES if isinstance(x, tuple))
+                if old.startswith("const draw ="))
     script = """
-class Fake {
-  constructor() { this.open = {A: true, B: false, C: true}; this.sessions = {A: [1, 2], B: [1, 2, 3], C: [1]}; }
-  isOpen(w) { return this.open[w.id]; }
-  sessionsOf(w) { return this.sessions[w.id]; }
-%s
-  calc(rows, collapsed) { const act = rows.findIndex(r => r.w.active); return %s; }
+const assert = require("node:assert/strict");
+const shared = () => ({A: "ansi2"});
+const MARK = {ansi2:"#ff7700"};
+function v_flex() {
+  return {items:[], flex_none(){return this}, pb(){return this}, p(){return this},
+    rounded(){return this}, border(){return this}, border_color(c){this.color=c;return this},
+    bg(){return this}, child(x){this.items.push(x);return this},
+    children(xs){this.items.push(...xs);return this}};
 }
-const rows = [{w: {id: "A"}}, {w: {id: "B"}}, {w: {id: "C", active: true}}];
-console.log(JSON.stringify([new Fake().calc(rows, %s), new Fake().calc(rows.map(r => ({w: {...r.w, active: false}})), false)]));
-""" % (drawn_span_js(), active_at_expr(), "true" if collapsed else "false")
-    out = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=30)
-    assert out.returncode == 0, out.stderr
-    assert json.loads(out.stdout) == [expect, -1]  # 활성 공간이 없으면 -1(원본과 같음)
+class Fake {
+  row(r){return r.w.id}
+  compact(r){return r.w.id}
+  sessionRows(w){return w.rows}
+%s
+  draw(rows,collapsed){
+    const t={border:"#444444",foreground:"#ffffff"};
+    %s
+    return rows.map(draw);
+  }
+}
+const rows=[{w:{id:"A",active:true,rows:["t1","t2"]}},{w:{id:"B",rows:[]}}];
+const list=new Fake().draw(rows,false);
+assert.equal(list.length,2);
+assert.deepEqual(list[0].items[0].items,["A","t1","t2"]);
+assert.deepEqual(list[1].items[0].items,["B"]);
+assert.ok(list[0].items[0].color.startsWith("#ff7700"));
+assert.equal(list[1].items[0].color,"#444444");
+assert.deepEqual(new Fake().draw(rows,true),["A","B"]);
+""" % (group, draw)
+    subprocess.run([NODE, "-"], input=script, text=True, encoding="utf8", check=True)
+    assert ".child(addressTag(t, a.address, a.status))" in methods
+    assert "this.spaceFrame(this.keptRow(g, t)" in methods
 
 
 @pytest.mark.skipif(not SRC, reason="HERDR_MOD_SRC 없음(실제 앱 원본으로 볼 때만)")
