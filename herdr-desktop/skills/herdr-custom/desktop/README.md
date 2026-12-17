@@ -18,7 +18,6 @@ herdr 데스크톱 앱(herdr-app)에 아래 기능들을 깔아 주는 묶음입
 | 11 | **우상단 `Branch` — 보고 있는 Claude 세션을 새 탭에 갈래로** — claude 안 `/branch` 는 지금 창이 새 갈래로 넘어가서, 원래 세션을 계속 쓰려면 다른 터미널을 열어 `--resume` 해야 했습니다. Files 왼쪽 `Branch` 를 누르면 지금 탭은 원래 세션 그대로 두고, 바로 오른쪽 새 탭에서 `claude --resume <id> --fork-session`(지금까지 대화를 복사한 새 세션)을 엽니다. 갈래 이름은 `<원래 이름>_br`(이미 있으면 `_br2` …)로 붙어 탭과 `/resume` 목록에서 구분됩니다. 지금 claude 를 켤 때 쓴 권한·모델 옵션(`--dangerously-skip-permissions`·`--permission-mode`·`--model` 등)을 그대로 붙입니다. Claude 가 일하는 중에도 됩니다. `+` 메뉴로 연 Claude 탭이든, 셸 탭에서 `claude` 를 쳐서 켠 탭이든 됩니다(0.17.1). 이 PC 탭만 | 우상단 |
 | 12 | **마우스 뒤로·앞으로 버튼으로 방금 보던 세션으로 이동** — 슬랙처럼 마우스 옆 버튼(뒤로)을 누르면 직전에 보던 세션·탭·공간(과 오른쪽 Files·Changes 패널)으로, 앞으로 버튼은 되돌아갑니다. 맨 위 띠(시스템 제목 표시줄 자리) 왼쪽의 ← → 아이콘도 같은 일을 하고, 띠 오른쪽에 최소화·최대화·닫기가 있습니다(띠 빈 곳을 끌면 창이 움직임). 서버 탭도 같습니다. 키는 걸지 않습니다(Alt+Shift 등이 안 먹어서 뺌). 원본 [dawidope/herdr-nav-history](https://github.com/dawidope/herdr-nav-history) 0.2.0(MIT)을 그대로 가져온 것이고, 앱 0.1.16 이상이 필요합니다. 창 버튼이 두 벌 안 되게 5번 `my-tabs` 가 탭 줄 창 버튼을 끕니다. 깔고 나서 **← → 아이콘을 처음 누르면 켜집니다**(알림 'Nav history on' — 명령 팔레트 `Nav history: start` 와 같음, 그 뒤로는 앱을 켤 때마다 저절로 켜짐). 켜졌는지는 `python setup.py` 상태 줄 괄호(켜짐·아직 안 켬·꺼 둠) | 맨 위 띠·마우스 |
 | 13 | **오른쪽 Files 패널 확장(`my-files`) — 원격 기기 파일 받기·열기·자동 따라가기** — 맥미니 같은 원격 탭에서 에이전트가 만든 HTML·그림·PDF 를 이 PC 에서 봅니다. Files 위 입력 칸에 경로를 넣고 Enter 면 그 폴더로(파일이면 바로 받기·열기, 제목 옆 `⟲ 탭 폴더`로 돌아감). 이 PC 파일을 누르면 기본 프로그램으로 열립니다(글자 미리보기는 우클릭). 원격 파일을 처음 누르면 저장 창(처음엔 Downloads)이 뜨고 받은 뒤 다시 누르면 열립니다. 원격 원본이 바뀌면 3초 안에 같은 자리에 다시 받고 '바뀐 파일을 받았습니다' 알림만 띄웁니다(열어 둔 브라우저에서 F5). 우클릭: 받기·다른 위치로 받기·폴더에서 보기·따라가기 끄기·글자 미리보기·전체 경로 복사. 받기는 herdr 연결(`hc exec`)만 쓰고, mac·Linux 원격만 됩니다(100MB 넘는 파일은 안 받음) | 오른쪽 Files |
-| 14 | **우상단 `Live` — 화면을 보고 말로 지시받는 Claude 세션(live 세션)** — 누르면 live 세션이 있으면 그 창으로 가고, 없으면 지금 보고 있는 탭과 **같은 폴더·같은 권한 옵션**으로 바로 오른쪽 새 탭에 켭니다. live 세션엔 `live-screen`(이 플러그인의 `live-screen/`)이 붙어 ① 모니터를 계속 캡처해 두고 Claude 가 최신 화면을 바로 받고, 화면이 바뀌고 멈출 때까지 기다리고(영역 지정 시 약 0.5초), 화면·창 변화를 channel 알림으로 받습니다 ② **Ctrl+F12** 를 누르고 말하면 이 PC 안에서 받아써서(Whisper small + SenseVoice) live 세션에 직접 친 것처럼 넣고(`hc send`), 첫마디가 「멈춰·멈추고·그만…」이면 하던 일을 멈춘 뒤(`hc interrupt`) 남은 말을 새 지시로 보냅니다. 클릭·입력은 하지 않습니다(cua-driver 몫). live 세션이 살아 있으면 버튼이 `Live ●` 로 강조됩니다. 준비물이 따로 있습니다 → 아래 「Live — 화면·음성」 | 우상단 |
 
 4·5·7번(좌하단 Agents·상단 탭·좌상단 Spaces)에서 **'끝남' 세션은 눌러 봐도 끝남(채운 점)으로 남고, 다른 세션을 누를 때 '쉬는 중'(빈 동그라미)으로 바뀝니다**(앱 기본은 누르는 순간 바뀜 — 표시만 늦춤). 13번(마우스 뒤로·앞으로)으로 옮겨도 같고, 서버 탭도 같습니다.
 
@@ -28,7 +27,6 @@ herdr 데스크톱 앱(herdr-app)에 아래 기능들을 깔아 주는 묶음입
 - **Python 3.9 이상** (`python` 명령이 되어야 함)
 - 3번(이미지 붙여넣기)은 Windows 기본 .NET Framework 4 의 `csc.exe` 로 작은 프로그램을 직접 빌드합니다(인터넷 다운로드 없음).
   `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe` 가 없으면 3번만 실패하고 나머지는 깔립니다.
-- 14번(`Live`)은 준비물이 따로 있습니다(Python 3.11+·channel·마이크·cua-driver 등) → 아래 「Live — 화면·음성」.
 
 ## 설치
 
@@ -59,7 +57,6 @@ herdr 데스크톱 앱(herdr-app)에 아래 기능들을 깔아 주는 묶음입
 | 11 | Claude 탭을 누른 채 우상단 `Branch` → 바로 오른쪽 새 탭에 같은 대화가 `<원래 이름>_br` 이름으로 열림(`/status` 로 보면 세션 id 가 다름) → 원래 탭에서도 계속 이어서 쓸 수 있음 / 셸 탭·다른 기기 탭에서 누르면 까닭이 뜸(Esc 로 닫기) |
 | 12 | 상단 왼쪽 ← 아이콘을 한 번 → 알림 'Nav history on'(켜짐, '모르는 명령' 알림이 뜨면 안 됨) → 탭·공간·서버 세션을 서너 군데 눌러 본 뒤 상단 왼쪽 ← 아이콘 또는 마우스 **뒤로** 버튼 → 방금 보던 곳으로, → 아이콘·**앞으로** 버튼 → 되돌아감 / 끝남(채운 점) 세션으로 뒤로 가도 그 점이 남고, 다른 세션으로 옮기면 빈 동그라미 / 팔레트 `Nav history: stop` 뒤 ← 아이콘 → 다시 켜짐(알림 'Nav history on') |
 | 13 | 상단 Files → 패널 위 입력 칸에 `~/Downloads` + Enter → 그 폴더가 맨 위, 제목 옆 `⟲ 탭 폴더` 누르면 원래 폴더로 / 이 PC 파일 클릭 → 기본 프로그램으로 열림, 우클릭 → 「글자 미리보기」 / 원격(맥미니·서버) 탭에서 HTML 클릭 → 저장 창(처음엔 Downloads, 같은 이름이 있으면 `이름 (1)`) → 받는 동안 줄 옆 '받는 중…', 다 받으면 `⟳` → 다시 클릭 → 브라우저로 열림 / 원격에서 그 파일을 고침 → 3초 안에 '바뀐 파일을 받았습니다' 알림(창은 다시 안 뜸) → 브라우저 F5 / 우클릭 → 「따라가기 끄기」 → 표시가 `✓` / Windows 원격이면 '받을 수 없는 기기' |
-| 14 | Claude 탭을 누른 채 우상단 `Live` → 바로 오른쪽 새 탭에 claude 가 같은 폴더로 켜짐 → 경고 창에서 'I am using this for local development' → 몇 초 뒤 버튼이 `Live ●` / 다른 탭에서 `Live` → live 세션 창으로 이동 / Ctrl+F12 → 삑 + 주 모니터 위 「🎤 듣는 중」 → "지금 몇 시인지 알려줘" → 약 2초 뒤 live 세션에 `[음성] 지금 몇 시인지 알려줘` / Claude 가 일하는 중 Ctrl+F12 → "멈추고 ○○ 해줘" → 멈춘 뒤 새 지시 |
 | 4·5·7 | 다른 세션에 있을 때 끝난(채운 점) 세션을 누름 → **계속 채운 점**(탭 점·공간 점도 그대로) → 다른 세션을 누르면 그때 빈 동그라미 |
 | 7 | 좌상단 공간 줄 왼쪽 ▾ 누르면 세션 목록이 접히고(▸) 다시 누르면 펼쳐짐 — 이때 **선택된 공간은 안 바뀜** / 세션 줄 누르면 그 창으로 이동 / 앱 껐다 켜도 펼침·접힘 그대로 / 공간을 끌어 순서 바꾸기도 그대로 됨 / 세션 없는 공간엔 버튼 없음 / 세션 줄을 다른 공간 줄로 끌면 그 줄에 점선 → 놓으면 그 공간으로 넘어가고 대화가 그대로 이어지며 탭 이름도 그대로 / 다시 원래 공간으로 끌어 옮기기 / 같은 공간 안에서 세션 줄을 다른 세션 줄 위로 끌면 그 줄에 점선 → 놓으면 그 탭 자리로 순서가 바뀜(상단 탭 순서도 같이, 0.7.2) / 목록 밖에 놓으면 취소 / 세션 줄 오른쪽에 주소(`t7`)·지난 시간(Agents 목록과 같은 값) / 세션이 있는 공간을 접으면(▸) 줄 오른쪽에 세션 수, 그 안에 끝남·확인 필요·작업 중이 있으면 표시도 / 세션 없는 공간 줄이 낮고 흐림 |
 
@@ -83,28 +80,6 @@ herdr 데스크톱 앱(herdr-app)에 아래 기능들을 깔아 주는 묶음입
 - `Ctrl+Shift+V` 가 원래 하던 글자 붙여넣기는 그대로 됩니다(클립보드가 글자일 때). 원래 단축키 설정은 `keys.json.bak-imagepaste` 로 백업됩니다.
 - 좌하단 Agents 에 안 보이는 Claude 탭이 있으면: 백그라운드로 돌던 세션을 `/resume` 으로 연 경우입니다 → `claude stop <id>` 후 그 탭에서 `claude --resume`.
 - `Alt+위/아래` 는 Agents 목록 순서, `Ctrl+PageUp/PageDown` 이 상단 탭 순서입니다(버그 아님).
-
-## Live — 화면·음성 (claude-live)
-
-live 세션 = `claude --mcp-config ~/.claude/live-screen/live-screen.mcp.json --dangerously-load-development-channels server:live-screen` 로 켠 Claude 세션입니다. 우상단 `Live` 가 이 명령을 대신 칩니다(보고 있는 탭의 폴더·권한 옵션을 물려받음).
-
-**준비물**
-- **Windows 10(2004) 이상** — 화면 막대를 캡처에서 빼는 기능(`WDA_EXCLUDEFROMCAPTURE`)이 이 판부터 있습니다.
-- **herdr 앱 + `hc`** — live 세션이 herdr 탭 안에서 돌아야 말이 그 세션으로 들어갑니다(탭 주소 `HC_TERMINAL_ID`). herdr 밖에서 켜면 화면 도구만 되고 음성은 꺼집니다.
-- **Claude Code 의 channel 기능**(연구용 미리보기) — claude.ai 로그인이어야 하고, Team·Enterprise 조직은 관리자가 channels 를 켜야 합니다. 켤 때마다 개발용 채널 경고가 한 번 뜹니다(`I am using this for local development`). `claude -p`(비대화형)에선 channel 이 안 붙습니다.
-- **Python 3.11 이상**(`py` 런처) — 설치가 `~/.claude/live-screen/.venv` 를 만들고 `requirements.txt`(mss·numpy·pillow·psutil·sherpa-onnx·sounddevice·faster-whisper)를 받습니다.
-- **디스크·메모리** — 받아쓰기 모델 SenseVoice 약 230MB(설치 때 GitHub 에서), Whisper small 약 480MB(처음 말할 때 Hugging Face 에서 자동). live 세션 하나당 메모리 약 1GB.
-- **마이크** — `~/.claude/live-screen/voice.json` 의 `mic`(장치 이름 일부, 비우면 Windows 기본 마이크). 웹캠 마이크는 스피커 소리도 들으니 영상을 크게 틀어 두면 섞일 수 있습니다.
-- **화면 조작(클릭·입력)** — live-screen 은 보기만 합니다. 앱을 조작하려면 **cua-driver MCP**(trycua/cua 의 `cua-driver mcp`)를 Claude Code 에 붙이세요. Chrome 웹은 chrome-devtools-mcp 도 됩니다. cua-driver 의 기본(background) 글자 입력은 대상 창이 뒤에 있으면 조용히 무시될 수 있어, live-screen 으로 화면을 보고 확인한 뒤 `delivery_mode: foreground` 로 다시 하게 하면 됩니다.
-
-**설정** `~/.claude/live-screen/voice.json` (없으면 설치가 `voice.example.json` 으로 만듦, 다시 설치해도 안 덮음)
-- `hotkey`(기본 `ctrl+f12` — 다른 프로그램이 쓰면 바꾸기) · `mic` · `language`(기본 ko) · `stop_words`(첫마디가 이걸로 시작하면 멈춤) · `vocab`(Whisper 힌트 단어 — 자주 쓰는 앱·사람 이름)
-
-**알아 둘 점**
-- 핫키는 먼저 켠 live 세션 하나만 가집니다(live 세션은 하나만 두는 게 맞습니다).
-- 말은 channel 이 아니라 `hc send` 로 넣습니다 — channel 글은 Claude Code 가 '사용자 지시가 아님'으로 넘겨서 지시로 못 씁니다. 화면 변화 알림만 channel 로 옵니다.
-- 받아쓰기는 이 PC 안에서만 합니다. 화면은 Claude 가 도구를 부를 때만 그 한 장이 모델로 갑니다. 알림에서 빼는 것: Claude 터미널(herdr 창 등), 같은 자리에서 되풀이되는 변화(영상), 활성 창과 안 겹치는 변화.
-- 코드를 고친 뒤엔 live 세션에서 `/mcp` → live-screen → Reconnect. 로그는 `~/.claude/live-screen/live_screen.log`.
 
 ## herdr 업데이트 후
 
@@ -132,7 +107,6 @@ herdr-custom/
 │   ├── install_resume_all.py       8 (버튼은 5번 my-tabs 가 넣음)
 │   ├── install_claude_notes.py     10 (버튼은 5번 my-tabs 가 넣음)
 │   ├── install_claude_branch.py    11 (버튼은 5번 my-tabs 가 넣음)
-│   ├── install_claude_live.py      14 (버튼은 5번 my-tabs 가 넣음, 실행 환경 ~/.claude/live-screen: venv·패키지·받아쓰기 모델)
 │   ├── install_nav_history.py      12 (앱 0.1.16 문턱, 예전 판이 건 키 걷어내기, 맨 위 띠 칸 넣기·빼기는 top_bar.py)
 │   ├── install_my_files.py         13 (오른쪽 패널 files 칸 → my-files, 끼우는 코드는 assets/my-files)
 │   ├── done_hold.py                4·5·8 공용: '끝남'을 다른 세션 누를 때까지 끝남으로 보이기
@@ -148,11 +122,9 @@ herdr-custom/
     ├── nav-history/                12 원본 dawidope/herdr-nav-history 그대로(main.js, history.js, mod.json, LICENSE; keys*.json 은 원본 보관용·안 깖) + UPSTREAM.json(고정 commit·해시)
     ├── top-bar/                    12 맨 위 띠(← → + 창 버튼, 우리 mod)
     ├── claude-branch/              11 팝업 mod (main.js, mod.json, branch.svg) — 새 탭에 --fork-session
-    ├── claude-live/                14 팝업 mod (main.js, mod.json, live.svg) — live 세션으로 이동 또는 새로 켜기
     ├── my-files/                   13 원본 files 에 끼워 넣는 코드 조각(helpers.js 맨 위 함수, methods.js 클래스 메서드) — 따로 깔리는 mod 가 아님
     ├── claude-notes/               오른쪽 패널 mod (main.js, mod.json, notes.svg) — notes 읽기만
     └── resume-all/                 9 팝업 mod (main.js, read_sessions.ps1 — 대화 기록 읽기만, mod.json, resume.svg)
-../live-screen/                     14 live 세션에 붙는 MCP(channel) 서버 — 화면 캡처·변화 감지·막대·Ctrl+F12 음성(설치가 ~/.claude/live-screen 에 복사)
 ```
 
 

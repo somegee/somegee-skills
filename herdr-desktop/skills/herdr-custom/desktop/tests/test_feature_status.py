@@ -36,9 +36,7 @@ def home(tmp_path):
 
 
 def run(home, script, *args):
-    env = {**os.environ, "HERDR_APP_HOME": str(home), "PYTHONIOENCODING": "utf-8",
-           # claude-live: 실행 환경은 가짜 앱 폴더 안에, venv·pip·모델 받기는 건너뜀(실제 설치는 몇 분·수백 MB)
-           "CLAUDE_LIVE_HOME": str(home / "live-screen"), "CLAUDE_LIVE_SKIP_RUNTIME": "1"}
+    env = {**os.environ, "HERDR_APP_HOME": str(home), "PYTHONIOENCODING": "utf-8"}
     path = os.path.join(DESKTOP, script) if script == "setup.py" else os.path.join(SCRIPTS, script)
     r = subprocess.run([sys.executable, path, *args], capture_output=True, env=env, timeout=60)
     return r.returncode, r.stdout.decode("utf-8", "replace") + r.stderr.decode("utf-8", "replace")
