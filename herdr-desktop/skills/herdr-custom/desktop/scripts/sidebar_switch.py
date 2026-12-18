@@ -6,6 +6,7 @@
 - 스위치 mod 는 assets/sidebar-switch(고른 칸·거르기를 shared sidebar.view/machine/busy 로 내놓음).
 - 상태 칸 = my-agents Priority(묶음 이름 한글), 최근 칸 = 마지막으로 본 순서(보는 동안은 순서 고정, 다른 칸 갔다 오면 다시 정렬).
   본 시각·칸 고른 때는 늘 보이는 스위치 mod 가 shared sidebar.seenAt·sidebar.viewAt 으로 적는다(0.24.2).
+- Alt+↑/↓(앱 agent.next/prev)는 지금 보이는 칸 순서를 따른다(0.31.0): 공간 칸 = my-spaces publishOrder, 상태·최근 칸 = my-agents.
 - 두 목록의 세션 줄에 마우스를 올리면 사이드바 오른쪽에 카드(HoverCard): 공간·기기·주소·에이전트·상태·하는 일·notes 진행·컨텍스트.
   notes 는 ~/.claude/notes-data, 컨텍스트는 이 PC의 Claude 상태줄 기록 또는 Codex 세션 기록에서 읽는다.
 - 스위치가 레이아웃에 없으면 패치한 코드는 예전과 똑같이 돈다(switchOn() 으로 가름). 그래서 패치는 늘 넣는다.
@@ -245,7 +246,32 @@ function withCard(id, rowEl, card) {
 }
 '''
 
+# Alt+↑/↓(앱 agent.next/prev)는 mod 가 setAgentOrder 로 내놓은 순서를 따른다(0.31.0).
+# 공간 칸이면 my-spaces 가 기기 → 공간 → 탭 순서로, 상태·최근 칸이면 my-agents 가 화면 순서로 내놓는다.
+# 숨은 칸은 render 가 안 돌지만, 혹시 돌아도 덮지 않게 둘 다 지금 칸을 보고 내놓는다.
+AGENTS_ORDER_OLD = "    setAgentOrder(list.map((a) => a.address));\n    const mixed"
+AGENTS_ORDER_NEW = (
+    "    // [sidebar-switch] Alt+↑/↓(agent.next/prev) 순서 = 지금 보이는 칸. 공간 칸이면 my-spaces 가 내놓는다.\n"
+    '    if (!sw || shared("sidebar.view") === "status" || shared("sidebar.view") === "recent") '
+    "setAgentOrder(list.map((a) => a.address));\n    const mixed"
+)
+PUBLISH_ORDER_JS = r'''  // [sidebar-switch] 공간 칸을 보는 동안 Alt+↑/↓(agent.next/prev)가 이 목록 순서(기기 → 공간 → 탭)로 세션을 오가게 한다.
+  // 접힌 공간의 세션도 넣는다(건너뛰면 그 공간으로 못 감). 상태·최근 칸에선 my-agents 가 내놓는다.
+  publishOrder(rows, machineNames) {
+    const view = shared("sidebar.view") ?? "spaces";
+    if (!switchOn() || view !== "spaces") return;
+    const order = machineNames.flatMap((m) => rows.filter((r) => (r.w.machine ?? null) === m))
+      .flatMap((r) => this.sessionsOf(r.w).map((a) => a.address));
+    // 칸을 다시 고르면 같은 순서라도 다시 내놓는다(그사이 my-agents 가 덮었음)
+    const key = (shared("sidebar.viewAt") ?? 0) + ":" + order.join("|");
+    if (key === this.lastOrder) return;
+    this.lastOrder = key;
+    setAgentOrder(order);
+  }
+'''
+
 AGENTS_PATCHES = [
+    (AGENTS_ORDER_OLD, AGENTS_ORDER_NEW),
     ("const when = this.since(a);", "const when = Math.max(this.since(a), Number(a.since) || 0);"),
     ("t[g.status] ?? t.dim", "g.status ? sessionTime(t, g.status, 0, 0).color : t.dim"),
     ("const leads = leadPanes(panes());", "const { leads, byAddress } = sessionPanels(panes());"),
@@ -345,9 +371,14 @@ function find(node, id) {'''),
     const rows = this.ordered().filter((r) => !sw || (passMachine(r.w.machine ?? null) && (!busyOnly() || r.w.active || this.sessionsOf(r.w).some((a) => a.status !== "idle"))));
     const draw = (r) =>'''),
     (r'''    const machineNames = [null, ...remote];''',
-     r'''    const machineNames = [null, ...remote].filter((m) => !sw || passMachine(m));'''),
+     r'''    const machineNames = [null, ...remote].filter((m) => !sw || passMachine(m));
+    this.publishOrder(rows, machineNames);'''),
+    (r'''      if (loading(null) && !rows.length) return [loadingRow(null)];''',
+     r'''      this.publishOrder(rows, [null]);
+      if (loading(null) && !rows.length) return [loadingRow(null)];'''),
     (r'''  keptRows(m, t, collapsed) {''',
-     r'''  keptRows(m, t, collapsed) {
+     PUBLISH_ORDER_JS + r'''
+  keptRows(m, t, collapsed) {
     if (switchOn() && busyOnly()) return []; // [sidebar-switch] 일하는 공간만: 빈 공간 줄도 숨김'''),
     (r'''    const now = Date.now();
     return list.map((a) => {''',
@@ -374,7 +405,7 @@ def apply_agents(src: str, label: str) -> str:
 
 
 def apply_spaces(src: str, label: str) -> str:
-    return ensure_imports(apply_patches(src, SPACES_PATCHES, label), ("terminals", "readTextFile", "home", "exec"))
+    return ensure_imports(apply_patches(src, SPACES_PATCHES, label), ("terminals", "readTextFile", "home", "exec", "setAgentOrder"))
 
 
 # ---- 레이아웃 (파일을 읽고 쓰지 않는 순수 함수) ----

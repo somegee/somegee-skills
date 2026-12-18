@@ -85,7 +85,7 @@ herdr 데스크톱 앱(herdr-app)에 아래 기능들을 깔아 주는 묶음입
 - **Nav history(12)는 설치만으로는 안 켜집니다 — 맨 위 띠 ← → 아이콘을 처음 누를 때 켜집니다**(팔레트 `Nav history: start` 로 켜도 같음). 켜지기 전엔 마우스 옆 버튼이 안 먹습니다. 마우스 옆 버튼은 mod 가 왼쪽 위에 띄운 2px 짜리 투명 창이 듣습니다(레이아웃 칸은 안 늘어남). `Nav history: stop` 으로 끈 뒤에도 아이콘을 누르면 다시 켜집니다. 키(Alt+Shift+←/→ 등)는 걸지 않고, 예전 판(0.19.x)이 건 키는 다시 설치할 때 걷어냅니다(다른 동작에 걸린 키는 그대로). 설정(`nav-history.json`: 마우스 끄기, 버튼 맞바꾸기, 기록 개수)은 팔레트 `Nav history: settings`.
 - `Ctrl+Shift+V` 가 원래 하던 글자 붙여넣기는 그대로 됩니다(클립보드가 글자일 때). 원래 단축키 설정은 `keys.json.bak-imagepaste` 로 백업됩니다.
 - 좌하단 Agents 에 안 보이는 Claude 탭이 있으면: 백그라운드로 돌던 세션을 `/resume` 으로 연 경우입니다 → `claude stop <id>` 후 그 탭에서 `claude --resume`.
-- `Alt+위/아래` 는 Agents 목록 순서, `Ctrl+PageUp/PageDown` 이 상단 탭 순서입니다(버그 아님).
+- `Alt+위/아래` 는 사이드바에 지금 보이는 칸(공간·상태·최근)의 목록 순서대로 세션을 옮깁니다(공간 칸은 위에서 아래로, 접힌 공간 안 세션도 거침). `Ctrl+PageUp/PageDown` 이 상단 탭 순서입니다(버그 아님).
 
 ## herdr 업데이트 후
 

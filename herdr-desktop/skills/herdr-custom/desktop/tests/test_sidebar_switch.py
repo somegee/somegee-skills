@@ -224,3 +224,42 @@ const hc=async args=>{calls.push(args);return {code:0,stdout:JSON.stringify({tur
 })().catch(e=>{console.error(e);process.exitCode=1});
 '''
     subprocess.run([NODE, "-"], input=script, text=True, encoding="utf8", check=True)
+
+
+def test_alt_arrow_order_follows_shown_view():
+    """Alt+↑/↓(agent.next/prev) 순서: 상태·최근 칸은 my-agents, 공간 칸은 my-spaces 가 setAgentOrder 로 내놓는다."""
+    agents_new = dict(ss.AGENTS_PATCHES)[ss.AGENTS_ORDER_OLD]
+    assert 'if (!sw || shared("sidebar.view") === "status" || shared("sidebar.view") === "recent") setAgentOrder(' in agents_new
+    spaces_new = "".join(new for _o, new in ss.SPACES_PATCHES)
+    assert spaces_new.count("this.publishOrder(rows,") == 2  # 기기 하나일 때·여럿일 때
+    assert "publishOrder(rows, machineNames) {" in spaces_new
+    src = 'import { spaces, run } from "herdr";\n'
+    assert "setAgentOrder" in ss.ensure_imports(src, ("setAgentOrder",))
+
+
+@pytest.mark.skipif(not NODE, reason="node missing")
+def test_publish_order_spaces_view_machine_then_space_then_tab():
+    script = "\n".join([
+        "const store = {}; const shared = (k) => store[k]; let published = [];",
+        "const setAgentOrder = (o) => published.push(o); let on = true; const switchOn = () => on;",
+        "class Fake { sessionsOf(w) { return w.list.map((address) => ({ address })); }",
+        ss.PUBLISH_ORDER_JS,
+        "}",
+        "const rows = [",
+        "  { w: { machine: 'srv', list: ['srv/t1'] } },",
+        "  { w: { machine: null, list: ['t2', 't3'] } },",
+        "  { w: { machine: null, list: [] } },",
+        "  { w: { machine: null, list: ['t4'] } },",
+        "];",
+        "const f = new Fake();",
+        "f.publishOrder(rows, [null, 'srv']);",                  # 기본 칸(=공간)
+        "f.publishOrder(rows, [null, 'srv']);",                  # 같은 순서면 다시 안 냄
+        "store['sidebar.view'] = 'status'; f.publishOrder(rows, [null, 'srv']);",  # 상태 칸이면 안 냄
+        "store['sidebar.view'] = 'spaces'; store['sidebar.viewAt'] = 5; f.publishOrder(rows, [null, 'srv']);",  # 칸을 다시 고르면 다시 냄
+        "on = false; store['sidebar.viewAt'] = 6; f.publishOrder(rows, [null]);",  # 스위치 없으면 안 냄
+        "console.log(JSON.stringify(published));",
+    ])
+    r = subprocess.run([NODE, "-"], input=script, capture_output=True, text=True, encoding="utf8", timeout=30)
+    assert r.returncode == 0, r.stderr
+    want = ["t2", "t3", "t4", "srv/t1"]
+    assert json.loads(r.stdout) == [want, want]
