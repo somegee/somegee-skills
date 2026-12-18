@@ -40,7 +40,7 @@
 - 앱 본체는 done 세션을 **보는 순간** idle 로 바꾼다(seen.json — mod 로 못 바꿈). 그래서 my-agents·my-tabs·my-spaces 복제본은 **표시만** 늦춘다.
 - `scripts/done_hold.py` 가 mod 안의 `agents()`·`spaces()` 부름을 `shownAgents()`·`shownSpaces()` 로 바꿔, 보고 있는 세션이 보기 직전에 done 이었으면 그 세션·탭·공간의 idle 을 done 으로 보여 준다. 다른 세션(또는 셸 창)을 누르거나 다시 일하기 시작하면 놓는다.
 - **5초 규칙(0.33.0, 사용자 요청 2026-12-18):** 끝남 세션을 `HOLD_MIN_VIEW_MS`(5000) 넘게 본 뒤 떠나야 쉬는 중. 그 안에 떠나면 `restoreDone` 이 `hc get` 으로 `state === "idle"`·`herdr.seen === turn` 을 확인하고 `herdr.seen=<turn-1>` 을 붙인다(「끝남으로 표시」와 같은 길 — 웹·다른 기기도 끝남으로 보임). 이름표가 반영돼 앱이 done 을 줄 때까지는 `unread` 로 표시를 유지하고, 다시 오면 그 세션을 다시 붙잡는다. 세 mod 가 다 부르지만 둘째부터는 이미 done 이라 건너뛴다. 렌더 안에서 기다리지 않는 `hc` 호출이므로 **앱에서 실제로 되는지는 사람이 눌러 확인**.
-- 보는 중에 끝난 세션은 앱이 처음부터 idle 로 두므로 그대로 idle. 앱·엔진 상태·소리는 그대로이고, mod 마다 따로 계산한다(같은 규칙이라 답이 같음).
+- **보는 중에 끝난 세션(0.33.1, 사용자 요청 2026-12-19):** 앱은 처음부터 idle(봤음, `herdr.seen=turn`)로 둔다. 포커스가 그대로인데 그 세션이 working·blocked(·done) → idle 로 바뀌면 그 순간부터 붙잡는다 — **5초는 끝난 때부터** 센다. 떠날 때 규칙은 위와 같다(5초 안이면 `restoreDone`). 앱·엔진 상태·소리는 그대로이고, mod 마다 따로 계산한다(같은 규칙이라 답이 같음).
 - 동작 시험: `python -m pytest desktop/tests`(node 있으면 JS 까지).
 
 ## Agents 상세 카드 「끝남으로 표시」 (mark-done, 0.15.0)

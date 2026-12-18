@@ -1,10 +1,12 @@
 """'끝남'(done) 세션은 5초 넘게 본 뒤 다른 세션을 누를 때만 '쉬는 중'이 되게 — my-agents·my-spaces·my-tabs 공용.
+보고 있는 중에 끝난 세션도 같다(5초는 끝난 때부터 센다).
 
 앱 본체는 done 세션을 보는 순간 idle(쉬는 중)로 바꾼다(seen.json, mod 로 못 바꿈). 그래서 **표시만** 늦춘다:
 mod 안의 agents()·spaces() 부름을 shownAgents()·shownSpaces() 로 바꿔, 보고 있는 세션이 '보기 직전에 done'
 이었으면 그 세션(과 그 탭·공간)의 idle 을 done 으로 돌려준다. 5초(HOLD_MIN_VIEW_MS) 넘게 본 뒤 다른 세션(또는 셸 창)을
 누르면 놓고, 5초 안에 떠나면 이름표 herdr.seen=<turn-1> 로 진짜 끝남으로 되돌린다(이름표가 반영될 때까지 표시도 유지).
-다시 일하기 시작해도(working·blocked) 놓는다. 앱·엔진 상태를 바꾸는 건 5초 안에 떠날 때의 이름표 하나뿐이다.
+다시 일하기 시작해도(working·blocked) 놓는다.
+보는 중에 끝난 세션(작업 중 → idle, 포커스 그대로)도 그 순간부터 붙잡고, 5초는 끝난 때부터 센다. 앱·엔진 상태를 바꾸는 건 5초 안에 떠날 때의 이름표 하나뿐이다.
 
 mod 마다 따로 계산하지만 규칙이 같아 같은 답이 나온다(서로 기다리지 않게 읽지는 않음).
 """
@@ -21,7 +23,8 @@ SHOWN = {"agents": "shownAgents()", "spaces": "shownSpaces()"}
 HOLD_JS = r'''
 // [herdr-use done-hold] '끝남'(done) 세션은 5초 넘게 본 뒤 다른 세션을 누를 때만 쉬는 중이 된다.
 // 앱은 보는 순간 쉬는 중(idle)으로 바꾸므로 보는 동안은 표시만 늦추고, 5초 안에 떠나면 이름표
-// herdr.seen=<turn-1> 로 다시 끝남을 만든다(「끝남으로 표시」와 같은 길). 설치 스크립트 done_hold.py 가 넣는다.
+// herdr.seen=<turn-1> 로 다시 끝남을 만든다(「끝남으로 표시」와 같은 길). 보는 중에 끝난 세션(작업 중 → idle)도
+// 끝남으로 붙잡고, 5초는 끝난 때부터 센다. 설치 스크립트 done_hold.py 가 넣는다.
 const HOLD_MIN_VIEW_MS = 5000;
 const DONE_HOLD = { focus: null, since: 0, held: null, last: new Map(), unread: new Set() };
 const HOLD_RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
@@ -51,6 +54,13 @@ function holdDone(list) {
     DONE_HOLD.since = Date.now();
     DONE_HOLD.held = cur !== null && (DONE_HOLD.last.get(cur) === "done" || DONE_HOLD.unread.has(cur)) ? cur : null;
     if (cur !== null) DONE_HOLD.unread.delete(cur);
+  } else if (cur !== null && cur !== DONE_HOLD.held) {
+    // 보는 중에 끝남: 앱은 끝나자마자 봤음(idle)으로 두므로 그 순간부터 붙잡는다.
+    const before = DONE_HOLD.last.get(cur);
+    if (list.find((a) => a.address === cur)?.status === "idle" && (before === "working" || before === "blocked" || before === "done")) {
+      DONE_HOLD.held = cur;
+      DONE_HOLD.since = Date.now();
+    }
   }
   const held = list.find((a) => a.address === DONE_HOLD.held) ?? null;
   if (!held || (held.status !== "idle" && held.status !== "done")) DONE_HOLD.held = null;

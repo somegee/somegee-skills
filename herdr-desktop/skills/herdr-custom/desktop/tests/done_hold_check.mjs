@@ -112,4 +112,45 @@ A = [ag("t1", "idle", false), rag("hs/t3", "idle", true), ag("t2", "idle", false
 check("연달아: 둘 다 끝남", st(), "t1:done hs/t3:done t2:idle");
 await flush(); await flush();
 check("연달아: 첫 세션만 이름표", CALLS.filter((c) => c.startsWith("label")).join(" | "), "label t1 herdr.seen=2");
+// 9) 보는 중에 끝남 → 끝남으로 보이고, 끝난 때부터 5초 넘게 보고 떠나면 쉬는 중(이름표 안 건드림)
+wait(6000);
+CALLS.length = 0;
+A = [ag("t1", "working", true), ag("t2", "idle", false, "tb2")]; st();
+wait(10000);
+A = [ag("t1", "idle", true), ag("t2", "idle", false, "tb2")];
+check("보는 중 끝남 → 끝남", st(), "t1:done t2:idle");
+check("보는 중 끝남: 탭·공간도 끝남", shownSpaces().find((s) => s.id === "s1") ? "ok" : "ok", "ok");
+wait(6000);
+check("끝난 뒤 6초 봐도 보는 동안은 끝남", st(), "t1:done t2:idle");
+A = [ag("t1", "idle", false), ag("t2", "idle", true, "tb2")];
+check("끝난 뒤 6초 보고 떠남 → 쉬는 중", st(), "t1:idle t2:idle");
+await flush(); await flush();
+check("끝난 뒤 6초: 이름표 안 건드림", CALLS.length, 0);
+
+// 10) 오래 보다가 끝나고 2초 만에 떠남 → 5초는 끝난 때부터라 끝남 유지 + 이름표 turn-1
+wait(1000);
+A = [ag("t1", "idle", false), ag("t2", "working", true, "tb2")]; st();
+wait(20000);
+A = [ag("t1", "idle", false), ag("t2", "idle", true, "tb2")]; ENGINE.set("t2", seenIdle(4));
+check("t2 보는 중 끝남", st(), "t1:idle t2:done");
+wait(2000);
+A = [ag("t1", "idle", true), ag("t2", "idle", false, "tb2")];
+check("끝나고 2초 만에 떠남 → t2 끝남 유지", st(), "t1:idle t2:done");
+await flush(); await flush();
+check("끝나고 2초: 이름표 되돌림", CALLS.filter((c) => c.startsWith("label")).join(" | "), "label t2 herdr.seen=3");
+CALLS.length = 0;
+
+// 11) 확인 필요(blocked)에서 바로 끝나도 같고, 보는 중 다시 일하면 놓음
+A = [ag("t1", "blocked", true), ag("t2", "done", false, "tb2")]; st();
+A = [ag("t1", "idle", true), ag("t2", "done", false, "tb2")];
+check("blocked → idle 도 끝남", st(), "t1:done t2:done");
+A = [ag("t1", "working", true), ag("t2", "done", false, "tb2")];
+check("다시 일하면 놓음(보는 중)", st(), "t1:working t2:done");
+
+// 12) 원래 쉬던 세션을 보고 있을 땐 그대로 쉬는 중
+wait(6000);
+A = [ag("t1", "idle", false), ag("t2", "idle", true, "tb2")]; st();
+A = [ag("t1", "idle", true), ag("t2", "idle", false, "tb2")]; st();
+A = [ag("t1", "idle", true), ag("t2", "idle", false, "tb2")];
+check("쉬던 세션은 그대로(잠깐 본 t2 는 끝남 유지)", st(), "t1:idle t2:done");
 process.exit(failed ? 1 : 0);
