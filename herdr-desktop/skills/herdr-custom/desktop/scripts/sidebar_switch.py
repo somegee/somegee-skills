@@ -280,7 +280,7 @@ AGENTS_PATCHES = [
     (r'''import { v_flex, h_flex } from "gpui-base";''',
      r'''import { v_flex, h_flex, HoverCard } from "gpui-base";'''),
     (r'''function find(node, id) {''',
-     CARD_JS + r'''
+     SPACE_CLOSE_JS + CARD_JS + r'''
 function find(node, id) {'''),
     (r'''const sortOf = () => SORTS.find((s) => s.id === shared("agents.sort")) ?? SORTS[0];''',
      r'''// [sidebar-switch] 스위치가 있으면 정렬은 스위치 칸이 정한다: 상태 = Priority, 최근 = 최근 본 순서
@@ -328,7 +328,7 @@ const sortOf = () => (switchOn() ? (shared("sidebar.view") === "recent" ? RECENT
         .child(this.status(t, a, byPriority && !isPinned));
     };''',
      r'''        .child(sessionTags(t, a, when, now));
-      return sw ? withCard(`agc-${a.address}`, rowEl, rowCard(t, a, { name, msg: doing, since: when, now })) : rowEl;
+      return sw ? withCard(`agc-${a.address}`, rowEl, rowCard(t, a, { name, msg: doing, since: when, now, close: a.pane ? closeButton(t, a) : null })) : rowEl;
     };'''),
     (r'''      const id = byPriority ? `sec-${r}` : `sp-${a.space}`;''',
      r'''      const id = sort.id === "recent" ? "recent" : byPriority ? `sec-${r}` : `sp-${a.space}`;'''),

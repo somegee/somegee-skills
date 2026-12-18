@@ -263,3 +263,10 @@ def test_publish_order_spaces_view_machine_then_space_then_tab():
     assert r.returncode == 0, r.stderr
     want = ["t2", "t3", "t4", "srv/t1"]
     assert json.loads(r.stdout) == [want, want]
+
+
+def test_status_and_recent_cards_have_close_button_too():
+    """상태·최근 칸(my-agents) 카드에도 공간 칸처럼 「세션 닫기」(3초 안에 두 번)."""
+    agents_new = "".join(new for _o, new in ss.AGENTS_PATCHES)
+    assert agents_new.count(ss.SPACE_CLOSE_JS) == 1
+    assert "close: a.pane ? closeButton(t, a) : null" in agents_new
