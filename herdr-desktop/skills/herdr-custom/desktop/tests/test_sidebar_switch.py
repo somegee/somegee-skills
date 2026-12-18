@@ -270,3 +270,23 @@ def test_status_and_recent_cards_have_close_button_too():
     agents_new = "".join(new for _o, new in ss.AGENTS_PATCHES)
     assert agents_new.count(ss.SPACE_CLOSE_JS) == 1
     assert "close: a.pane ? closeButton(t, a) : null" in agents_new
+
+
+def test_alt_left_right_keys_switch_views_and_restore():
+    import install_agents_name_only as ag
+    keys = {"global": {"alt-left": "pane.go:left", "alt-right": "pane.go:right", "alt-h": "pane.go:left"}, "terminal": {"ctrl-v": "x"}}
+    on = ag.keyed(keys, True)
+    assert on["global"]["alt-left"] == "sidebar-switch.prev" and on["global"]["alt-right"] == "sidebar-switch.next"
+    assert on["global"]["alt-h"] == "pane.go:left" and on["terminal"] == keys["terminal"]
+    assert keys["global"]["alt-left"] == "pane.go:left"  # 원래 것은 안 바꾼다
+    assert ag.keys_ok(on) and not ag.keys_ok(keys)
+    assert ag.keyed(on, False) == keys  # 되돌리면 앱 기본
+    assert ag.keyed({"global": {}}, True)["global"]["alt-right"] == "sidebar-switch.next"  # 비어 있으면 건다
+    mine = {"global": {"alt-left": "tab.prev", "alt-right": "pane.go:right"}}
+    assert ag.keyed(mine, True)["global"]["alt-left"] == "tab.prev"  # 손으로 건 다른 동작은 그대로
+    assert ag.keys_ok(ag.keyed(mine, True))
+
+
+def test_switch_mod_handles_prev_and_next():
+    src = open(os.path.join(os.path.dirname(HERE), "assets", "sidebar-switch", "main.js"), encoding="utf-8").read()
+    assert 'c === "next" || c === "prev"' in src

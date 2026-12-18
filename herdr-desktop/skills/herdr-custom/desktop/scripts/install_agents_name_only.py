@@ -29,7 +29,7 @@ import row_info  # noqa: E402
 import sidebar_switch  # noqa: E402
 from patchlib import apply_patches, desired_clone, mod_js, rebuild, register  # noqa: E402
 import addons  # noqa: E402
-from featurelib import Check, Plan, Want, run_cli  # noqa: E402
+from featurelib import KEYS, Check, Plan, Want, run_cli, write_json_if_changed  # noqa: E402
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
@@ -145,12 +145,57 @@ def switch_check(target: str) -> Check:
                  "레이아웃 %s: Spaces·Agents 를 한 칸(stack)으로 + 위에 세 칸 스위치(%dpx)" % (target, sidebar_switch.SWITCH_PX))
 
 
+# Alt+←/→ = 세 칸 스위치 왼쪽·오른쪽 칸(0.32.0). 앱 기본은 pane.go:left/right(패널 이동은 Alt+H/L 로 남음).
+# 다른 동작에 손으로 걸어 둔 키는 건드리지 않는다.
+SWITCH_KEYS = {"alt-left": (sidebar_switch.MOD + ".prev", "pane.go:left"),
+               "alt-right": (sidebar_switch.MOD + ".next", "pane.go:right")}
+KEYS_BACKUP = KEYS + ".bak-sidebarkeys"
+
+
+def read_keys() -> dict:
+    try:
+        with open(KEYS, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def keyed(keys: dict, on: bool) -> dict:
+    """Alt+←/→ 를 스위치로(on) 또는 앱 기본으로 되돌린 새 keys. 우리 값·앱 기본·비어 있음만 바꾼다."""
+    glob = dict(keys.get("global") or {})
+    for key, (ours, default) in SWITCH_KEYS.items():
+        if glob.get(key) in (None, ours, default):
+            glob[key] = ours if on else default
+    return {**keys, "global": glob}
+
+
+def keys_ok(keys: dict) -> bool:
+    return keyed(keys, True) == keys
+
+
+def keys_check() -> Check:
+    keys = read_keys()
+    return Check("keys.json Alt+←/→ 가 세 칸 스위치가 아님", keys_ok(keys),
+                 "keys.json Alt+←/→ = 공간·상태·최근 칸 왼쪽·오른쪽(sidebar-switch.prev/next)")
+
+
+def set_keys(on: bool) -> None:
+    keys = read_keys()
+    new = keyed(keys, on)
+    if not keys or new == keys:
+        return
+    if not os.path.exists(KEYS_BACKUP):
+        shutil.copy2(KEYS, KEYS_BACKUP)
+    write_json_if_changed(KEYS, new)
+    print("keys.json: Alt+←/→ =", "세 칸 스위치 왼쪽·오른쪽" if on else "패널 이동(앱 기본)")
+
+
 def plan() -> Plan:
     base = clone_plan(FEATURE, BASE, CLONE, build)
     if base.error:
         return base
     return Plan(FEATURE, files=base.files + asset_wants(SWITCH_SRC, SWITCH_DIR, SWITCH_FILES),
-                checks=base.checks + (switch_check(target_layout()),), present=base.present)
+                checks=base.checks + (switch_check(target_layout()), keys_check()), present=base.present)
 
 
 def place_switch(target: str) -> None:
@@ -178,6 +223,7 @@ def install() -> None:
     n = point_layout(target, BASE, CLONE)
     copy_assets(SWITCH_SRC, SWITCH_DIR, SWITCH_FILES)
     place_switch(target)
+    set_keys(True)
     note = addons.summary(CLONE)
     extra = ["/", note] if note else []
     print("적용 완료: 레이아웃", target, "/ agents → my-agents 연결", n, "곳", "(코드 고침)" if changed else "(코드 변경 없음)", *extra)
@@ -214,6 +260,7 @@ def remove() -> None:
         print("레이아웃 %s: 세 칸 스위치 뺌(Spaces·Agents 다시 두 칸)" % target)
     if os.path.exists(SWITCH_DIR):
         shutil.rmtree(SWITCH_DIR, ignore_errors=True)
+    set_keys(False)
     blocks = clone_blocks(target, CLONE)
     print("되돌림:", point_layout(target, CLONE, BASE), "곳 (레이아웃 " + target + ")")
     # my-agents 가 내려간 뒤에 푼다(먼저 풀면 아직 도는 mod 가 다시 맞춘다)

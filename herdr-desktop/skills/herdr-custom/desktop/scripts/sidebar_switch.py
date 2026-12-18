@@ -7,6 +7,7 @@
 - 상태 칸 = my-agents Priority(묶음 이름 한글), 최근 칸 = 마지막으로 본 순서(보는 동안은 순서 고정, 다른 칸 갔다 오면 다시 정렬).
   본 시각·칸 고른 때는 늘 보이는 스위치 mod 가 shared sidebar.seenAt·sidebar.viewAt 으로 적는다(0.24.2).
 - Alt+↑/↓(앱 agent.next/prev)는 지금 보이는 칸 순서를 따른다(0.31.0): 공간 칸 = my-spaces publishOrder, 상태·최근 칸 = my-agents.
+- Alt+←/→ 는 스위치 mod 의 prev/next(keys.json 은 install_agents_name_only.SWITCH_KEYS, 0.32.0).
 - 두 목록의 세션 줄에 마우스를 올리면 사이드바 오른쪽에 카드(HoverCard): 공간·기기·주소·에이전트·상태·하는 일·notes 진행·컨텍스트.
   notes 는 ~/.claude/notes-data, 컨텍스트는 이 PC의 Claude 상태줄 기록 또는 Codex 세션 기록에서 읽는다.
 - 스위치가 레이아웃에 없으면 패치한 코드는 예전과 똑같이 돈다(switchOn() 으로 가름). 그래서 패치는 늘 넣는다.

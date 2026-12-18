@@ -76,9 +76,10 @@ export default class SidebarSwitch extends View {
     cx.spawn(async () => {
       for (;;) {
         const c = await nextCommand();
-        if (c === "next") {
+        // next·prev = 오른쪽·왼쪽 칸(끝에서 돌아감) — Alt+→/← 가 여기로 온다(keys.json, 0.32.0)
+        if (c === "next" || c === "prev") {
           const i = VIEWS.findIndex((x) => x.id === currentView());
-          select(VIEWS[(i + 1) % VIEWS.length].id);
+          select(VIEWS[(i + (c === "next" ? 1 : VIEWS.length - 1)) % VIEWS.length].id);
         } else if (VIEWS.some((x) => x.id === c)) select(c);
       }
     });
