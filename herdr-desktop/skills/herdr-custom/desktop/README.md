@@ -115,7 +115,7 @@ herdr-custom/
 │   ├── install_claude_branch.py    11 (버튼은 5번 my-tabs 가 넣음)
 │   ├── install_nav_history.py      12 (앱 0.1.16 문턱, 예전 판이 건 키 걷어내기, 맨 위 띠 칸 넣기·빼기는 top_bar.py)
 │   ├── install_my_files.py         13 (오른쪽 패널 files 칸 → my-files, 끼우는 코드는 assets/my-files)
-│   ├── done_hold.py                4·5·8 공용: '끝남'을 다른 세션 누를 때까지 끝남으로 보이기
+│   ├── done_hold.py                4·5·8 공용: '끝남'을 5초 넘게 본 뒤 다른 세션 누를 때까지 끝남으로 보이기
 │   ├── mark_done.py                4: 세션 카드 「끝남으로 표시」(herdr.seen=turn-1)
 │   ├── install_spaces_tree.py      8
 │   ├── patchlib.py                 4·5·7 공용: 원본 mod 에서 다시 고친 내용 만들기(다를 때만 덮어씀)
