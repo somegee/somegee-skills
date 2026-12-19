@@ -2,7 +2,6 @@
 - 공간 줄 왼쪽 ▾/▸ 버튼으로 그 공간의 세션 목록을 펼치고 접는다(공간 선택·끌어서 순서 바꾸기와 안 겹침).
 - 펼침 상태는 앱을 다시 켜도 유지(mod localStorage "spaces.open"). 기본값: 선택된 공간만 펼침.
 - 세션 줄: 세션명(my-agents 와 같은 규칙) + 오른쪽 상태(작업 중 스피너 / Needs you / 끝남 / 쉬는 중).
-  작업 중이면 아래 작은 글씨로 지금 하는 일(status.msg).
 - 세션 줄을 누르면 그 창으로 이동(pane.focus). 사이드바가 좁은(compact) 모드에선 기존 그대로.
 - 세션 줄 오른쪽에 터미널 주소(t7)·지난 시간, 하루 넘게 쉰 세션은 흐리게(row_info.py 와 같은 규칙, 0.22.0).
 - 접힌 공간 줄엔 세션 수와 그 안에서 가장 급한 상태, 기기 줄엔 그 기기의 세션 수. 세션이 없는 공간 줄은 낮고 흐리게.
@@ -26,8 +25,6 @@
 기본 mod 가 업데이트돼 고칠 문장을 못 찾으면 멈춘다 → 원본을 보고 패치를 맞춘다.
 `this.refreshMachines(cx);` 는 원본에 2번 나와서 앵커로 못 쓴다 → 15000 타이머 줄을 앵커로 쓴다.
 앱 판마다 원본 문장이 조금 달라(0.1.11 은 공간을 번호 i 로, 0.1.13 은 id 로 다룸) 몇 패치는 대안 문장을 둔다.
-지금 하는 일은 my-agents 가 레이아웃에 있으면 그쪽이 읽어 shared("agent.msgs") 로 내놓은 것을 쓰고,
-없을 때만 직접 hc get 으로 읽는다(같은 일을 두 번 돌리지 않게).
 """
 from __future__ import annotations
 
@@ -63,8 +60,7 @@ const BARE_ROW_H = 24; // 세션이 없는 공간 줄 높이(보통 30)
 const BARE_CHIP = 14; // 그 줄의 색 칩 크기(보통 18)
 const SPACES_HEAD_H = 31; // "Spaces" 머리줄 높이 — 칸 높이를 내놓을 때 더한다
 const ROLL_RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
-const MSG_POLL_MS = 3000; // 지금 하는 일을 다시 읽는 간격
-const MSGS_KEY = "agent.msgs"; // my-agents 가 내놓는 {주소: 지금 하는 일}
+const AGENTS_CHECK_MS = 3000; // 레이아웃에 my-agents 가 있는지 다시 보는 간격
 // 세션 옮기기: 기다리는 간격·한도
 const MOVE_STEP_MS = 150; // 상태를 다시 보는 간격
 const MOVE_SELECT_MS = 150; // space.select 가 반영될 때까지
@@ -133,7 +129,7 @@ function loadKept() {
 
 const keptKey = (machine, name) => JSON.stringify([machine ?? null, name]);
 
-// 지금 레이아웃에 my-agents 가 있으면 그쪽이 지금 하는 일을 읽어 shared 로 내놓는다
+// 지금 레이아웃에 my-agents 가 있으면 그쪽이 지난 시간(agent.since)을 내놓는다
 function agentsModShown() {
   return JSON.stringify(layout() ?? null).includes('"my-agents"');
 }
@@ -218,11 +214,6 @@ METHODS = r'''
     if (h > 0 && Math.abs(h - (Number(shared(HEIGHT_KEY)) || 0)) >= 2) setShared(HEIGHT_KEY, h);
   }
 
-  agentMsgs() {
-    if (!this.sharedMsgs) return this.msgs;
-    return new Map(Object.entries(shared(MSGS_KEY) ?? {}));
-  }
-
   // 공간 단위로 묶으면 펼친 세션 수와 관계없이 원본의 스크롤 인덱스를 유지한다.
   spaceGroup(r, t) {
     const w = r.w;
@@ -257,17 +248,15 @@ METHODS = r'''
     const list = this.sessionsOf(w);
     if (!list.length) return [];
     const { leads, byAddress } = this.leads();
-    const msgs = this.agentMsgs();
     const tabs = new Map((w.tabs ?? []).map((tab) => [tab.id, tab]));
     const marker = this.dropMarker(list);
     const shown = focused()?.agent;
     const now = Date.now();
     return list.map((a) => {
-      const msg = a.status === "working" ? msgs.get(a.address) : null;
       const on = a.address === shown;
       const since = this.sinceOf(a);
       const stale = isStale(a, since, now);
-      return h_flex().id(`space-agent-${a.address}`).pl(a.program?.icon ? 15 : 36).pr(8).h(msg ? 38 : 26).flex_none().gap(8).items_center().rounded(7)
+      return h_flex().id(`space-agent-${a.address}`).pl(a.program?.icon ? 15 : 36).pr(8).h(26).flex_none().gap(8).items_center().rounded(7)
         .text_size(12.5)
         .when(on, (el) => el.bg(t.raised))
         .hover((s) => s.bg(t.hover))
@@ -285,42 +274,17 @@ METHODS = r'''
         .on_click(() => run("pane.focus", { pane: a.pane }))
         .when(a.program?.icon, (el) => el.child(spaceAgentIcon(a.program, t.muted)))
         .child(v_flex().flex_1().min_w(0)
-          .child(div().truncate().text_color(on ? t.foreground : stale ? t.dim : t.muted).child(sessionName(tabs.get(a.tab), leads.get(a.tab), a)))
-          .when(Boolean(msg), (el) => el.child(div().truncate().text_size(11).text_color(t.dim).child(msg))))
+          .child(div().truncate().text_color(on ? t.foreground : stale ? t.dim : t.muted).child(sessionName(tabs.get(a.tab), leads.get(a.tab), a))))
         .child(sessionTags(t, a, since, now));
     });
   }
 
-  pollMsgs(cx) {
+  // my-agents 가 레이아웃에 있으면 그쪽이 내놓는 지난 시간을 같이 쓴다(sinceOf)
+  checkAgentsMod(cx) {
     const shown = agentsModShown();
-    if (shown !== this.sharedMsgs) {
-      this.sharedMsgs = shown;
-      cx.notify();
-    }
-    if (shown || this.polling) return; // my-agents 가 대신 읽는다
-    const all = spaces();
-    const working = agents().filter((a) => a.status === "working" &&
-      this.isOpen({ id: a.space, active: all.find((s) => s.id === a.space)?.active }));
-    if (!working.length && !this.msgs.size) return;
-    this.polling = true;
-    cx.spawn(async (cx) => {
-      const next = new Map();
-      for (const a of working) {
-        try {
-          const r = await hc(["get", a.address, "--json"]);
-          const msg = r.code === 0 ? JSON.parse(r.stdout)?.status?.msg : null;
-          if (msg) next.set(a.address, String(msg));
-        } catch (_e) {
-          // 한 번 못 읽으면(세션이 막 끝남·응답 깨짐) 지난 글을 그대로 둔다 — 다음 차례에 다시 읽는다
-          const prev = this.msgs.get(a.address);
-          if (prev) next.set(a.address, prev);
-        }
-      }
-      this.polling = false;
-      const same = next.size === this.msgs.size && [...next].every(([k, v]) => this.msgs.get(k) === v);
-      this.msgs = next;
-      if (!same) cx.notify();
-    });
+    if (shown === this.sharedMsgs) return;
+    this.sharedMsgs = shown;
+    cx.notify();
   }
 
   // ---- my-spaces drag ----
@@ -623,12 +587,11 @@ TREE_PATCHES = [
     ("    cx.timer.every(15000, cx => this.refreshMachines(cx));\n",
      "    cx.timer.every(15000, cx => this.refreshMachines(cx));\n"
      "    this.openState = loadOpenState();\n"
-     "    this.msgs = new Map();\n"
      "    this.sharedMsgs = agentsModShown();\n"
      "    this.dragAgent = null; // 끄는 중인 세션 주소\n"
      "    this.dropOver = null; // 놓일 공간 id\n"
      "    this.dropRow = null; // drop target session row (reorder inside a space)\n"
-     "    cx.timer.every(MSG_POLL_MS, (cx) => this.pollMsgs(cx));\n"
+     "    cx.timer.every(AGENTS_CHECK_MS, (cx) => this.checkAgentsMod(cx));\n"
      "    cx.timer.every(TIME_TICK_MS, (cx) => cx.notify()); // 지난 시간 글자\n"
      "    this.listH = 0; // 목록 높이(px) — shareHeight 가 내놓는다\n"
      "    this.kept = loadKept(); // 세션이 0개가 돼 사라진 공간들(빈 줄로 그린다)\n"

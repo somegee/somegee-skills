@@ -1,6 +1,5 @@
 """herdr 앱 왼쪽 Agents 목록을 고친다.
 - '공간이름 · 세션명' 대신 세션명만 보이게 한다.
-- working 인 줄 아래에 지금 하는 일(Claude 가 보낸 status.msg)을 작은 글씨로 보여 준다.
 - 상세 카드의 상태 줄에서 「끝남으로 표시」(읽지 않음으로 되돌리기, mark_done.py).
 - 줄마다 공간 색 칩·터미널 주소, 하루 넘게 쉰 세션은 흐리게, 칸 높이는 내용만큼만(row_info.py).
 - 사이드바 세 칸 스위치(공간·상태·최근): Spaces·Agents 를 한 칸(stack)으로 합치고 위에 스위치 mod(sidebar_switch.py, 0.23.0).
@@ -37,64 +36,16 @@ BASE = "agents"
 CLONE = FEATURE = "my-agents"
 NL = "\n"
 
-# '지금 하는 일' 읽기: agents() 에는 msg 가 없어서 hc get <주소> --json 의 status.msg 를 3초마다 읽는다.
-# 읽은 결과는 shared("agent.msgs") 로도 내놓는다 → my-spaces 는 따로 hc get 을 돌리지 않고 이걸 쓴다.
-POLL_METHOD = NL.join([
-    "    cx.timer.every(30000, (cx) => cx.notify());",
-    "    this.msgs = new Map();",
-    '    setShared("agent.msgs", {}); // 앱을 다시 켰을 때 남아 있던 옛 글을 비운다',
-    "    this.pollMsgs(cx);",
-    "    cx.timer.every(MSG_POLL_MS, (cx) => this.pollMsgs(cx));",
-    "  }",
-    "",
-    "  pollMsgs(cx) {",
-    "    if (this.polling) return;",
-    '    const working = agents().filter((a) => a.status === "working");',
-    "    if (!working.length && !this.msgs.size) return;",
-    "    this.polling = true;",
-    "    cx.spawn(async (cx) => {",
-    "      const next = new Map();",
-    "      for (const a of working) {",
-    "        try {",
-    '          const r = await hc(["get", a.address, "--json"]);',
-    "          const msg = r.code === 0 ? JSON.parse(r.stdout)?.status?.msg : null;",
-    "          if (msg) next.set(a.address, String(msg));",
-    "        } catch (_e) {",
-    "          // 한 번 못 읽으면(세션이 막 끝남·응답 깨짐) 지난 글을 그대로 둔다 — 다음 차례(3초)에 다시 읽는다",
-    "          const prev = this.msgs.get(a.address);",
-    "          if (prev) next.set(a.address, prev);",
-    "        }",
-    "      }",
-    "      this.polling = false;",
-    "      const same = next.size === this.msgs.size && [...next].every(([k, v]) => this.msgs.get(k) === v);",
-    "      this.msgs = next;",
-    "      if (!same) {",
-    '        setShared("agent.msgs", Object.fromEntries(next));',
-    "        cx.notify();",
-    "      }",
-    "    });",
-    "  }",
-])
-
 PATCHES = [
     # 정렬이 Priority 이거나 고정(pin)한 줄은 공간이름을 앞에 붙인다 → 늘 세션명만
     ("const name = full ? a.space_name || label(a) : more ??", "const name = more ??"),
     # 그 뒤에 붙던 "· 세션명" 꼬리는 끈다
     (".when(full && Boolean(more), el =>", ".when(false, el =>"),
-    # 이하 '지금 하는 일'
-    ('closeOverlay, props, window, layout } from "herdr";',
-     'closeOverlay, props, window, layout, hc } from "herdr";' + NL
-     + 'const MSG_POLL_MS = 3000; // 지금 하는 일을 다시 읽는 간격'),
-    ("    cx.timer.every(30000, (cx) => cx.notify());" + NL + "  }", POLL_METHOD),
     ("      const full = byPriority || isPinned;" + NL,
      "      const full = byPriority || isPinned;" + NL
-     + '      const doing = a.status === "working" ? this.msgs?.get(a.address) : null;' + NL
      + "      const stale = isStale(a, when, now); // 하루 넘게 쉰 세션(row_info.py)" + NL),
-    ("        .px(8)" + NL + "        .h(30)" + NL,
-     "        .px(8)" + NL + "        .h(doing ? 44 : 30)" + NL),
     (".child(div().min_w(0).max_w(full && more ? 120 : 200).truncate().text_color(idle ? t.muted : t.foreground).child(name))",
-     ".child(v_flex().flex_1().min_w(0).child(div().min_w(0).truncate().text_color(stale ? t.dim : idle ? t.muted : t.foreground).child(name))"
-     ".when(Boolean(doing), (el) => el.child(div().min_w(0).truncate().text_size(11).text_color(t.dim).child(doing))))"),
+     ".child(v_flex().flex_1().min_w(0).child(div().min_w(0).truncate().text_color(stale ? t.dim : idle ? t.muted : t.foreground).child(name)))"),
 ]
 
 

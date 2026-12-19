@@ -59,7 +59,7 @@
 - **높이 맞춤**: `layout.resize {id, px}` 는 mod 가 실행 중에 불러도 된다(2026-12-12 앱 0.1.21 실측 — 레이아웃 파일은 안 바뀌고 `layouts/.state/<이름>.json` 의 클릭 값만 바뀜, 위 칸은 weight 라 나머지를 가져감). render 가 줄 높이 합(`contentHeight`, 숫자는 `FIT_H` — **그리는 높이를 바꾸면 여기도**)을 `this.fitWant` 에 적고, 400ms 타이머 `fitTick` 이 바뀐 때만 보낸다(render 안에서 명령을 보내지 않음). 자기 칸 id 는 레이아웃에서 `content.mod === "my-agents"` 인 칸.
   - 한도: 두 목록 높이 합의 절반. mod 는 창·부모 칸 크기를 못 읽어서 my-spaces 가 자기 칸 높이를 `shared("spaces.height")` 로 내놓고(목록의 `on_size_change` + 머리줄 31, 500ms 타이머에서 2px 넘게 바뀐 때만), my-agents 는 자기 루트의 `on_size_change` 높이와 더한다. my-spaces 가 없으면 고정 한도(`FIT_FALLBACK_MAX`).
   - 방금 바꾼 높이가 위 목록 값에 반영되기 전엔 합이 틀리다 → **합이 한 박자(타이머 한 번) 그대로일 때만** 움직인다. 이걸 빼면 한도에 걸린 상태에서 높이가 한두 번 출렁인다.
-  - 줄어드는 쪽은 2초(`FIT_SHRINK_TICKS`) 그대로일 때만 보낸다 — '하는 일' 글이 한 번 못 읽혀 줄이 44 → 30 → 44 로 바뀔 때 칸이 출렁이지 않게. 늘어나는 쪽은 바로.
+  - 줄어드는 쪽은 2초(`FIT_SHRINK_TICKS`) 그대로일 때만 보낸다 — 줄 수가 잠깐 바뀌었다 돌아올 때 칸이 출렁이지 않게. 늘어나는 쪽은 바로.
   - my-spaces 가 레이아웃에 없으면 `spaces.height` 를 쓰지 않는다(shared 값은 파일에 남아서 옛 높이로 한도를 잘못 잡는다).
   - `on_size_change` 높이를 `settings().zoom` 으로 나누는 것은 앱 AGENTS.md 를 따른 것이고, 확대 배율 1.0 에서만 실측했다.
   - 끄기: `shared("agents.fit") === false`(정렬 팝업의 「높이를 내용에 맞춤」) → `layout.resize {weight: 1}` 한 번. `--remove` 도 레이아웃을 기본 agents 로 돌린 **뒤에** 같은 명령으로 푼다(먼저 풀면 아직 도는 mod 가 다시 맞춘다. 앱이 꺼져 있으면 못 풀어 안내만).
@@ -79,9 +79,9 @@
 - **지난 시간(0.23.1 고침)**: stack 의 안 보이는 칸은 render 가 안 돈다(앱 AGENTS.md: 한 번 보인 칸은 숨어도 살아 있고 **타이머는 돈다**, 단 **처음 보이기 전엔 시작도 안 한다**). 예전엔 my-agents 가 render 안에서만 `track`·`shareSince` 를 해서, 「공간」만 보는 동안 `agent.since` 가 멈춰 방금 일한 세션이 7d 로 보였다. 고침 셋: ① my-agents `sinceTick`(2.5초 타이머)이 render 밖에서도 기록 ② my-spaces `sinceOf` = max(공유값, 앱 `a.since`) — my-agents 가 아직 시작 안 했어도 맞다 ③ `track` 이 늦게 발견한 변화에 now 대신 앱 `a.since` 를 적고, 같은 상태라도 앱 시각이 더 늦으면(안 보는 사이 일하고 다시 쉼) 고친다(앞날 시각은 기기 시계 차이라 무시). 모두 `row_info.py`·`install_spaces_tree.py`.
 - 툴팁: `HoverCard.new(id).trigger(줄).content(카드).anchor("left_center")` — 사이드바 오른쪽에 뜬다(12-16 실측). 카드 notes 진행은 `~/.claude/notes-data`, 컨텍스트는 이 PC의 Claude 상태줄 기록 또는 Codex 세션의 마지막 token_count에서 읽는다. Codex CLI 0.178.0처럼 기본 12,000토큰을 제외하고 남은 비율을 반올림한다. 설치 시 Python 실행 경로와 읽기 코드를 두 목록에 넣는다. 10초 캐시, 줄에 마우스가 들어올 때 읽는다.
 
-## 지금 하는 일(status.msg) 나눠 쓰기
+## 지금 하는 일(status.msg) — 0.34.0 에 뺌
 
-my-agents 가 3초마다 `hc get` 으로 읽어 `shared("agent.msgs")` 로 내놓고, my-spaces 는 레이아웃에 my-agents 가 있으면 그걸 읽는다(없을 때만 직접 읽음) — 같은 조회를 두 번 돌리지 않게.
+예전엔 작업 중 세션 줄 아래·카드에 Claude 의 `status.msg` 를 작은 글씨로 보였다(my-agents 가 3초마다 `hc get` 으로 읽어 `shared("agent.msgs")` 로 나눔). 사용자 요청(2026-12-19)으로 줄·카드·조회를 모두 뺐다 — 다시 넣자고 제안하지 않는다. my-spaces 의 `sharedMsgs` 는 이름만 남은 "레이아웃에 my-agents 가 있나" 표시(지난 시간 나눠 쓰기용)다.
 
 ## + 메뉴 ccd 버튼 (0.11.2 에 뺌)
 

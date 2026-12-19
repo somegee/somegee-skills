@@ -242,7 +242,7 @@ def test_content_height_counts_drawn_rows():
     out = node("\n".join([
         consts,
         "class Fake {",
-        "  constructor() { this.folded = new Set(['sec-1', 'b']); this.msgs = new Map([['a', 'doing it']]); }",
+        "  constructor() { this.folded = new Set(['sec-1', 'b']); }",
         "  tree(_all, addr) { return addr === 'a' ? [1, 2] : addr === 'b' ? [1] : []; }",
         method,
         "}",
@@ -252,8 +252,8 @@ def test_content_height_counts_drawn_rows():
         "console.log(JSON.stringify([f.contentHeight(groups, [A, B, C], [], false), f.contentHeight(groups, [A, B, C], [], true), f.contentHeight([], [], [], false), FIT_H]));",
     ]))
     wide, rail, empty, h = json.loads(out)
-    # 머리 + 묶음 2개 + A(하는 일 줄 + 하위 2) + B(글 없음, 하위는 접힘) — 접힌 묶음의 C 는 안 센다
-    assert wide == h["head"] + 2 * h["group"] + (h["doing"] + 2 * h["sub"]) + h["row"]
+    # 머리 + 묶음 2개 + A(하위 2) + B(하위는 접힘) — 접힌 묶음의 C 는 안 센다
+    assert wide == h["head"] + 2 * h["group"] + (h["row"] + 2 * h["sub"]) + h["row"]
     assert rail == 3 * h["rail"] + h["railFoot"]
     assert empty == h["head"] + h["empty"]
 
@@ -400,7 +400,7 @@ def test_builds_from_real_sources(tmp_path):
                 assert mark in out, (v, name, mark)
             if name == "agents":  # FIT_H 는 render 가 그리는 줄 높이와 같아야 한다
                 h = json.loads(re.search(r"const FIT_H = (\{.*?\});", out).group(1).replace(" ", "").replace("{", '{"').replace(":", '":').replace(",", ',"'))
-                assert ".h(doing ? %d : %d)" % (h["doing"], h["row"]) in out
+                assert re.search(r"\.px\(8\)\s+\.h\(%d\)" % h["row"], out)  # 세션 줄
                 for pattern in (r"\.px\(16\)\s+\.h\(%d\)\s+\.pt\(14\)" % h["head"],      # Agents 머리줄
                                 r"\.pt\(8\)\s+\.h\(%d\)\s+\.flex_none\(\)\s+\.gap\(6\)" % h["group"],  # 묶음 머리줄
                                 r"\.rounded\(8\)\s+\.h\(%d\)\s+\.flex_none\(\)\s+\.gap\(0\)" % h["sub"],   # 하위 에이전트 줄

@@ -8,7 +8,7 @@
   본 시각·칸 고른 때는 늘 보이는 스위치 mod 가 shared sidebar.seenAt·sidebar.viewAt 으로 적는다(0.24.2).
 - Alt+↑/↓(앱 agent.next/prev)는 지금 보이는 칸 순서를 따른다(0.31.0): 공간 칸 = my-spaces publishOrder, 상태·최근 칸 = my-agents.
 - Alt+←/→ 는 스위치 mod 의 prev/next(keys.json 은 install_agents_name_only.SWITCH_KEYS, 0.32.0).
-- 두 목록의 세션 줄에 마우스를 올리면 사이드바 오른쪽에 카드(HoverCard): 공간·기기·주소·에이전트·상태·하는 일·notes 진행·컨텍스트.
+- 두 목록의 세션 줄에 마우스를 올리면 사이드바 오른쪽에 카드(HoverCard): 공간·기기·주소·에이전트·상태·notes 진행·컨텍스트.
   notes 는 ~/.claude/notes-data, 컨텍스트는 이 PC의 Claude 상태줄 기록 또는 Codex 세션 기록에서 읽는다.
 - 스위치가 레이아웃에 없으면 패치한 코드는 예전과 똑같이 돈다(switchOn() 으로 가름). 그래서 패치는 늘 넣는다.
 - 늘 켜지는 고침 두 가지: 프로그램이 섞여도(Claude + Codex) 공간 칩이 보이고(아이콘은 작게 옆에),
@@ -217,7 +217,7 @@ function cardRow(t, k, v) {
   return h_flex().gap(8).items_start().child(div().w(CARD_KEY_W).flex_none().text_color(t.dim).child(k))
     .child(div().flex_1().min_w(0).text_color(t.foreground).child(v));
 }
-// 세션 줄 툴팁 내용. info: { name, msg, since, now }
+// 세션 줄 툴팁 내용. info: { name, since, now, close }
 function rowCard(t, a, info) {
   const color = (shared("space.colors") ?? {})[a.space] ?? "ansi6";
   const fill = color.startsWith("#") ? color : (CARD_MARK[color] ?? t[color] ?? t.accent);
@@ -236,7 +236,6 @@ function rowCard(t, a, info) {
       .child(div().flex_1().min_w(0).truncate().child((STATUS_KO[a.status] ?? a.status) +
         (info.since > 0 ? " · " + cardAgo(info.now - info.since) : "")))
       .when(canMarkDone(a), el => el.child(doneButton(t, a)))))
-    .when(Boolean(info.msg), (el) => el.child(cardRow(t, "하는 일", info.msg)))
     .when(Boolean(x.notes), (el) => el.child(cardRow(t, "notes", x.notes.done + "/" + x.notes.total + (x.notes.next ? " · 다음: " + x.notes.next : ""))))
     .when(pct !== null, (el) => el.child(cardRow(t, "컨텍스트", v_flex().gap(3).child(div().text_color(ctxColor).child(pct + "%"))
       .child(div().h(4).w(CARD_BAR_W).rounded(2).bg(t.border).child(div().h(4).w(Math.max(2, (Math.min(100, pct) * CARD_BAR_W) / 100)).rounded(2).bg(ctxColor))))));
@@ -329,7 +328,7 @@ const sortOf = () => (switchOn() ? (shared("sidebar.view") === "recent" ? RECENT
         .child(this.status(t, a, byPriority && !isPinned));
     };''',
      r'''        .child(sessionTags(t, a, when, now));
-      return sw ? withCard(`agc-${a.address}`, rowEl, rowCard(t, a, { name, msg: doing, since: when, now, close: a.pane ? closeButton(t, a) : null })) : rowEl;
+      return sw ? withCard(`agc-${a.address}`, rowEl, rowCard(t, a, { name, since: when, now, close: a.pane ? closeButton(t, a) : null })) : rowEl;
     };'''),
     (r'''      const id = byPriority ? `sec-${r}` : `sp-${a.space}`;''',
      r'''      const id = sort.id === "recent" ? "recent" : byPriority ? `sec-${r}` : `sp-${a.space}`;'''),
@@ -396,7 +395,7 @@ function find(node, id) {'''),
     });''',
      r'''        .child(sessionTags(t, a, since, now))
         .on_hover((on, cx) => { if (on && sw) loadCard(a.address, cx); });
-      return sw ? withCard(`spc-${a.address}`, rowEl, rowCard(t, a, { name: nm, msg, since, now, close: a.pane ? closeButton(t, a) : null })) : rowEl;
+      return sw ? withCard(`spc-${a.address}`, rowEl, rowCard(t, a, { name: nm, since, now, close: a.pane ? closeButton(t, a) : null })) : rowEl;
     });'''),
 ]
 
