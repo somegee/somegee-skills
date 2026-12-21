@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import importlib
 import json
 import os
@@ -31,8 +32,9 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True) 
 
 from apphome import APP_HOME  # noqa: E402
 import featurelib as fl  # noqa: E402
+import appcheck  # noqa: E402
+import platforms  # noqa: E402
 
-APP_STATUS_TIMEOUT_SECONDS = 10
 KEY_MOD_NOTE = ("키를 받는 mod 를 다시 썼습니다 — 처음 한 번 안 먹으면 앱 창을 한 번 클릭하고, "
                 "영문 입력 상태에서 다시 누르세요.")
 
@@ -52,7 +54,7 @@ FEATURES = [
     Feature("title-sync", "install_title_sync", "/rename 하면 상단 탭 이름이 따라감 (+ 기본 레이아웃을 my-main 으로 복제)",
             "Claude 탭에서 /rename 테스트 → 2초쯤 뒤 상단 탭 이름이 '테스트'"),
     Feature("image-paste", "install_image_paste", "Ctrl+Shift+V 로 클립보드 그림 붙여넣기",
-            "Win+Shift+S 로 캡처 → Claude 창에서 Ctrl+Shift+V → 그림 한 장", takes_key=True),
+            "Win+Shift+S(macOS Cmd+Ctrl+Shift+4) 로 캡처 → Claude 창에서 Ctrl+Shift+V → 그림 한 장(macOS 는 /tmp/herdr-paste/paste-*.png 경로가 붙음)", takes_key=True),
     Feature("my-agents", "install_agents_name_only", "사이드바 세 칸 스위치(공간·상태·최근, Spaces·Agents 를 한 칸으로) + Agents: 세션명만 + 상세 카드 「끝남으로 표시」 + 공간 색 칩·터미널 주소 + 줄에 마우스를 올리면 오른쪽 카드",
             "사이드바 위 공간·상태·최근을 누르면 알약이 미끄러지며 목록이 바뀜 / 최근 칸은 보는 동안 눌러도 순서 그대로, 다른 칸 갔다 오면 갱신 / 전체·이 PC·서버·「일하는 것만」으로 거르기 / 세션 줄에 마우스를 0.5초 → 사이드바 오른쪽에 카드 / Claude 가 일하는 중일 때 상태 칸 세션 줄에 아래 '하는 일' 줄이 없음 / 다른 쉬는 세션의 카드 → 상태 줄 → 「끝남으로 표시」 → 끝남(초록 시간 태그)으로 바뀜 / 줄 왼쪽에 공간 색 칩, 오른쪽에 주소(t7)·지난 시간 / 세션이 적으면 Agents 칸이 줄고 Spaces 가 넓어짐(Agents 머리 시계 아이콘 → 「높이를 내용에 맞춤」으로 끔)"),
     Feature("resume-all", "install_resume_all", "우상단 Resume: 재부팅 뒤 셸만 남은 Claude 세션 골라서 일괄 이어하기",
@@ -109,6 +111,26 @@ BLURB = {
     "my-spaces": "좌상단 Spaces 에서 공간별 세션을 펼쳐 주소·지난 시간까지 보고(접으면 세션 수·상태), 세션을 끌어 다른 공간으로 옮깁니다.",
     "app-settings": "앱을 어두운 화면으로 하고 사용 통계 전송을 끕니다.",
 }
+# 지원 플랫폼(0.35.0) — 여기 없는 기능은 Windows·macOS 둘 다. 미지원이면 상태표에 '이 플랫폼 미지원'(까닭), 고르기 화면에서 빠지고
+# --apply·--mine 이 건너뛴다. 기능을 더하거나 플랫폼 전용 코드를 쓰면 여기와 SKILL.md 「지원 플랫폼」 표를 같이 고친다.
+ALL_PLATFORMS = (platforms.WINDOWS, platforms.MACOS)
+SUPPORT = {
+    "newtab-key": (platforms.WINDOWS,),
+}
+UNSUPPORTED_WHY = {
+    ("newtab-key", platforms.MACOS): "macOS 앱 기본 Cmd+T 가 새 탭 — Ctrl+N 은 터미널(Claude 입력 기록)에 남겨 둠",
+}
+
+
+def supported(name: str, platform: str = "") -> bool:
+    return (platform or platforms.current()) in SUPPORT.get(name, ALL_PLATFORMS)
+
+
+def unsupported_status(name: str) -> fl.Status:
+    why = UNSUPPORTED_WHY.get((name, platforms.current()), "%s 에서는 안 씀" % platforms.LABEL[platforms.current()])
+    return fl.Status(name, fl.UNSUPPORTED, why)
+
+
 # 이 기능의 버튼이 들어가 있는 곳 — 같이 깔리지 않으면 눌러 볼 데가 없다
 NEEDS = {"resume-all": ("my-tabs",), "claude-notes": ("my-tabs",), "claude-branch": ("my-tabs",), "nav-history": ("my-tabs",)}
 
@@ -131,29 +153,34 @@ def feature_plan(f: Feature):
     return fl.safe_plan(f.name, importlib.import_module(f.module).plan)
 
 
-def status_all() -> dict:
-    return {f.name: fl.evaluate(feature_plan(f)) for f in FEATURES}
-
-
-def app_line() -> str:
-    """앱이 명령을 받는지 — 상태표 자체는 파일만 보므로 앱이 꺼져 있어도 나온다."""
+def app_status() -> tuple:
+    """(herdr-app status 결과 또는 None, 못 읽은 까닭). 상태표 자체는 파일만 보므로 앱이 꺼져 있어도 나온다."""
     try:
         from install_title_sync import app_exe
         exe = app_exe()
     except SystemExit:
-        return "앱: herdr-app 실행 파일을 못 찾음"
-    try:
-        r = subprocess.run([exe, "status"], capture_output=True, timeout=APP_STATUS_TIMEOUT_SECONDS)
-    except (OSError, subprocess.SubprocessError) as e:
-        return "앱: 응답 없음 (%s)" % e
-    if r.returncode != 0:
-        err = (r.stdout + r.stderr).decode("utf-8", "replace").strip()
-        hint = " → 트레이까지 완전히 끄고 다시 켜기" if "10061" in err else ""
-        return "앱: 명령을 못 받음%s (%s)" % (hint, err[:120])
-    try:
-        st = json.loads(r.stdout.decode("utf-8", "replace"))
-    except ValueError:
-        return "앱: status 응답을 못 읽음"
+        return None, "herdr-app 실행 파일을 못 찾음"
+    return appcheck.run_app_status(exe)
+
+
+def status_all() -> dict:
+    """기능별 상태 + 앱에서 안 뜰 것(앱 오류·앱이 안 내보내는 import) — 파일이 '최신'이어도 화면이 깨질 수 있다(0.35.0)."""
+    st, _why = app_status()
+    errors = (st or {}).get("errors") or []
+    out = {}
+    for f in FEATURES:
+        if not supported(f.name):
+            out[f.name] = unsupported_status(f.name)
+            continue
+        plan = feature_plan(f)
+        out[f.name] = dataclasses.replace(fl.evaluate(plan), problems=appcheck.problems(plan, errors))
+    return out
+
+
+def app_line() -> str:
+    st, why = app_status()
+    if st is None:
+        return "앱: " + why
     return "앱: 레이아웃 %s / 오류 %s" % (st.get("layout"), st.get("errors") or "없음")
 
 
@@ -204,24 +231,34 @@ def print_status(statuses: dict, as_json: bool) -> int:
         todo = [n for n, s in statuses.items() if s.state in fl.NEEDS_APPLY]
         if todo:
             print("\n적용하려면: python setup.py --apply  (낡음·없음만: %s)  — 미리보기는 --dry-run" % ", ".join(todo))
+        broken = [n for n, s in statuses.items() if s.problems]
+        if broken:
+            print("앱에서 안 뜰 수 있음(!!): %s — 파일은 맞아도 앱 오류·앱에 없는 import 가 있음. 고치는 법은 DEV.md 「플랫폼·앱 판 차이」"
+                  % ", ".join(broken))
         hand = [n for n, s in statuses.items() if s.state == fl.HAND]
         if hand:
             print("손으로 고친 흔적: %s — 시험 적용 중인지 확인한 뒤에만 --apply %s --force (백업 후 덮음)"
                   % (", ".join(hand), ",".join(hand)))
-    return 0 if all(s.state == fl.LATEST for s in statuses.values()) else 1
+    return 0 if all(s.state in (fl.LATEST, fl.UNSUPPORTED) and not s.problems for s in statuses.values()) else 1
 
 
 def choices(statuses: dict) -> dict:
-    """고르기 화면용 묶음. recommended = 낡음·없음(적용하면 바뀜). 손으로 고친 흔적·고칠 문장 못 찾음은 따로 표시."""
-    groups = []
+    """고르기 화면용 묶음. recommended = 낡음·없음(적용하면 바뀜). 손으로 고친 흔적·고칠 문장 못 찾음은 따로 표시.
+    이 플랫폼 미지원 기능은 묶음에서 빼고 unsupported 에 까닭과 함께 둔다(질문 문장에 적으라고)."""
+    groups, left_out = [], []
     for title, names in GROUPS:
         items = []
         for n in names:
             st = statuses[n]
+            if st.state == fl.UNSUPPORTED:
+                left_out.append({"name": n, "label": SHORT[n], "why": st.detail})
+                continue
             items.append({"name": n, "label": SHORT[n], "desc": BY_NAME[n].desc, "state": st.state, "state_label": st.label,
-                          "detail": st.detail, "blurb": BLURB[n], "recommended": st.state in fl.NEEDS_APPLY, "needs": list(NEEDS.get(n, ()))})
+                          "detail": st.detail, "blurb": BLURB[n], "recommended": st.state in fl.NEEDS_APPLY, "needs": list(NEEDS.get(n, ())),
+                          "platforms": list(SUPPORT.get(n, ALL_PLATFORMS)), "problems": list(st.problems)})
         groups.append({"title": title, "features": items})
-    return {"groups": groups, "app": app_line(), "layout": layout_info(), "addons": addons_lines()}
+    return {"platform": platforms.current(), "groups": groups, "unsupported": left_out,
+            "app": app_line(), "layout": layout_info(), "addons": addons_lines()}
 
 
 def managed_files() -> list:
@@ -231,7 +268,8 @@ def managed_files() -> list:
     if os.path.isdir(layouts):
         paths |= {os.path.join(layouts, n) for n in os.listdir(layouts) if n.endswith(".json")}
     for f in FEATURES:
-        paths |= {w.path for w in feature_plan(f).files}
+        if supported(f.name):
+            paths |= {w.path for w in feature_plan(f).files}
     return sorted(paths)
 
 
@@ -259,6 +297,10 @@ def apply(names, force: bool) -> int:
             fl.adopt(feature_plan(f))
     # 이름 없이 부르면 낡음·없음 + 손으로 고친 흔적(--force 가 없으면 멈춤으로 보고만)
     chosen = pick(names) if names else [n for n, s in before.items() if s.state in fl.NEEDS_APPLY + (fl.HAND,)]
+    skipped = [n for n in chosen if before[n].state == fl.UNSUPPORTED]
+    for n in skipped:
+        print("[%s] 건너뜀 — %s" % (n, before[n].detail))
+    chosen = [n for n in chosen if n not in skipped]
     if not chosen:
         print("낡음·없음인 기능이 없음 — 바꿀 것 없음")
         return print_status(before, False)
@@ -295,7 +337,10 @@ def report(chosen, changed, held, failed, after, touched) -> None:
     print()
     print("바뀐 기능:", ", ".join(changed) or "없음")
     broken = [n for n, s in after.items() if s.state in (fl.PATCH, fl.ERROR) and n not in failed]
-    print("그대로인 기능:", ", ".join(n for n in BY_NAME if n not in changed + held + failed + broken) or "없음")
+    na = [n for n, s in after.items() if s.state == fl.UNSUPPORTED]
+    print("그대로인 기능:", ", ".join(n for n in BY_NAME if n not in changed + held + failed + broken + na) or "없음")
+    if na:
+        print("이 플랫폼 미지원(안 깖):", ", ".join(na))
     if broken:
         print("확인 필요(오류·고칠 문장 못 찾음, 안 골라서 그대로 둠):", ", ".join(broken))
     if held:
@@ -324,11 +369,13 @@ def report(chosen, changed, held, failed, after, touched) -> None:
 
 def dry_run(names) -> int:
     before = status_all()
-    chosen = pick(names) if names else [n for n, s in before.items() if s.state != fl.LATEST]
+    chosen = pick(names) if names else [n for n, s in before.items() if s.state not in (fl.LATEST, fl.UNSUPPORTED)]
     if not chosen:
         print("모두 최신 — 할 일 없음")
     for f in FEATURES:
-        if f.name in chosen:
+        if f.name in chosen and before[f.name].state == fl.UNSUPPORTED:
+            print("[%s] %s(%s)" % (f.name, fl.LABELS[fl.UNSUPPORTED], before[f.name].detail))
+        elif f.name in chosen:
             fl.dry_run(feature_plan(f))
     print("\n(아무 파일도 쓰지 않았습니다)")
     return 0

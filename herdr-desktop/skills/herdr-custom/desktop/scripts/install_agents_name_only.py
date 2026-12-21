@@ -29,6 +29,7 @@ import sidebar_switch  # noqa: E402
 from patchlib import apply_patches, desired_clone, mod_js, rebuild, register  # noqa: E402
 import addons  # noqa: E402
 from featurelib import KEYS, Check, Plan, Want, run_cli, write_json_if_changed  # noqa: E402
+import platforms  # noqa: E402
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
@@ -96,11 +97,32 @@ def switch_check(target: str) -> Check:
                  "레이아웃 %s: Spaces·Agents 를 한 칸(stack)으로 + 위에 세 칸 스위치(%dpx)" % (target, sidebar_switch.SWITCH_PX))
 
 
-# Alt+←/→ = 세 칸 스위치 왼쪽·오른쪽 칸(0.32.0). 앱 기본은 pane.go:left/right(패널 이동은 Alt+H/L 로 남음).
-# 다른 동작에 손으로 걸어 둔 키는 건드리지 않는다.
-SWITCH_KEYS = {"alt-left": (sidebar_switch.MOD + ".prev", "pane.go:left"),
-               "alt-right": (sidebar_switch.MOD + ".next", "pane.go:right")}
+# 세 칸 스위치·세션 이동 키 — 플랫폼마다 다르다(0.35.0). 다른 동작에 손으로 걸어 둔 키는 건드리지 않는다.
+# (키, 우리 동작, 앱 기본 — None 이면 '키가 없는 것'이 기본이라 되돌릴 때 지운다)
+# - Windows: Alt+←/→ = 칸 왼쪽·오른쪽(0.32.0). 앱 기본은 pane.go:left/right(패널 이동은 Alt+H/L 로 남음).
+#   세션 이동 Alt+↑/↓ 는 앱 기본(agent.prev/next)이라 걸 것 없음.
+# - macOS(사용자 결정 2026-12-21): Ctrl+Cmd+←/→ = 칸, Ctrl+Cmd+↑/↓ = 세션 이동. Alt(⌥)+← / → 는 macOS 앱 기본 keys.json 의
+#   terminal 묶음(단어 이동 send)이 global 보다 먼저 먹고, 한글 자판에선 Option 이 Alt 로 안 잡힐 수 있어 거의 안 먹었다.
+SWITCH_PREV, SWITCH_NEXT = sidebar_switch.MOD + ".prev", sidebar_switch.MOD + ".next"
+SWITCH_KEYS_BY_PLATFORM = {
+    platforms.WINDOWS: (("alt-left", SWITCH_PREV, "pane.go:left"), ("alt-right", SWITCH_NEXT, "pane.go:right")),
+    platforms.MACOS: (("ctrl-cmd-left", SWITCH_PREV, None), ("ctrl-cmd-right", SWITCH_NEXT, None),
+                      ("ctrl-cmd-up", "agent.prev", None), ("ctrl-cmd-down", "agent.next", None)),
+}
+# 이 플랫폼에선 걸면 안 되는 예전 키 — 값이 우리 동작일 때만 지운다(0.34.0 이 macOS 에도 Alt+←/→ 를 걸었다)
+LEGACY_KEYS_BY_PLATFORM = {
+    platforms.WINDOWS: (),
+    platforms.MACOS: (("alt-left", SWITCH_PREV), ("alt-right", SWITCH_NEXT)),
+}
 KEYS_BACKUP = KEYS + ".bak-sidebarkeys"
+
+
+def switch_keys() -> tuple:
+    return SWITCH_KEYS_BY_PLATFORM.get(platforms.current(), SWITCH_KEYS_BY_PLATFORM[platforms.MACOS])
+
+
+def keys_label() -> str:
+    return "Alt+←/→" if platforms.is_windows() else "Ctrl+Cmd+←/→·↑/↓"
 
 
 def read_keys() -> dict:
@@ -112,11 +134,20 @@ def read_keys() -> dict:
 
 
 def keyed(keys: dict, on: bool) -> dict:
-    """Alt+←/→ 를 스위치로(on) 또는 앱 기본으로 되돌린 새 keys. 우리 값·앱 기본·비어 있음만 바꾼다."""
+    """이 플랫폼 키를 우리 동작으로(on) 또는 앱 기본으로 되돌린 새 keys. 우리 값·앱 기본·비어 있음만 바꾼다.
+    예전 판이 이 플랫폼에 잘못 건 키(LEGACY)는 켜든 끄든 걷어낸다."""
     glob = dict(keys.get("global") or {})
-    for key, (ours, default) in SWITCH_KEYS.items():
-        if glob.get(key) in (None, ours, default):
-            glob[key] = ours if on else default
+    for key, ours, default in switch_keys():
+        if glob.get(key) not in (None, ours, default):
+            continue
+        value = ours if on else default
+        if value is None:
+            glob.pop(key, None)
+        else:
+            glob[key] = value
+    for key, ours in LEGACY_KEYS_BY_PLATFORM.get(platforms.current(), ()):
+        if glob.get(key) == ours:
+            del glob[key]
     return {**keys, "global": glob}
 
 
@@ -126,8 +157,9 @@ def keys_ok(keys: dict) -> bool:
 
 def keys_check() -> Check:
     keys = read_keys()
-    return Check("keys.json Alt+←/→ 가 세 칸 스위치가 아님", keys_ok(keys),
-                 "keys.json Alt+←/→ = 공간·상태·최근 칸 왼쪽·오른쪽(sidebar-switch.prev/next)")
+    return Check("keys.json %s 가 세 칸 스위치·세션 이동이 아님" % keys_label(), keys_ok(keys),
+                 "keys.json %s = 공간·상태·최근 칸 왼쪽·오른쪽(sidebar-switch.prev/next)%s"
+                 % (keys_label(), "" if platforms.is_windows() else " · 세션 위·아래(agent.prev/next), 예전 Alt+←/→ 걷어냄"))
 
 
 def set_keys(on: bool) -> None:
@@ -138,7 +170,7 @@ def set_keys(on: bool) -> None:
     if not os.path.exists(KEYS_BACKUP):
         shutil.copy2(KEYS, KEYS_BACKUP)
     write_json_if_changed(KEYS, new)
-    print("keys.json: Alt+←/→ =", "세 칸 스위치 왼쪽·오른쪽" if on else "패널 이동(앱 기본)")
+    print("keys.json: %s =" % keys_label(), "세 칸 스위치·세션 이동" if on else "앱 기본으로 되돌림")
 
 
 def plan() -> Plan:

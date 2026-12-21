@@ -1,7 +1,9 @@
-# herdr 데스크톱 앱 커스텀 (Windows)
+# herdr 데스크톱 앱 커스텀 (Windows·macOS)
 
 herdr 데스크톱 앱(herdr-app)에 아래 기능들을 깔아 주는 묶음입니다. **기능마다 상태를 보고, 낡았거나 없는 것만 고칩니다** — 이미 최신인 기능의 파일은 건드리지 않습니다(다시 쓰면 그 직후 단축키가 잠깐 안 먹는 일이 있었음).
 다른 PC 에서도 이 폴더를 통째로 옮겨 `1_설치.bat` 을 더블클릭하면 됩니다.
+
+> **macOS(0.35.0~)**: `.bat` 은 Windows 전용입니다. macOS 는 이 폴더에서 `python3 setup.py`(상태) / `python3 setup.py --apply`(적용)를 직접 칩니다. 키가 다릅니다 — 그림 붙여넣기는 Windows 와 같은 `Ctrl+Shift+V`, 칸 전환 `Ctrl+Cmd+←/→`, 세션 이동 `Ctrl+Cmd+↑/↓`, 새 탭은 앱 기본 `Cmd+T`(6번 Ctrl+N 은 macOS 에서 안 깔림). 그림은 `/tmp/herdr-paste` 에 저장됩니다(빌드 없음). 기능별 지원 표는 `../SKILL.md` 「지원 플랫폼·키」.
 
 | # | 기능 | 어디서 보이나 |
 |---|---|---|
@@ -31,7 +33,7 @@ herdr 데스크톱 앱(herdr-app)에 아래 기능들을 깔아 주는 묶음입
 
 - **herdr 데스크톱 앱** 설치되어 있고 **켜져 있을 것** (`%LOCALAPPDATA%\Programs\herdr-app\herdr-app.exe`)
 - **Python 3.9 이상** (`python` 명령이 되어야 함)
-- 3번(이미지 붙여넣기)은 Windows 기본 .NET Framework 4 의 `csc.exe` 로 작은 프로그램을 직접 빌드합니다(인터넷 다운로드 없음).
+- 3번(이미지 붙여넣기)은 Windows 에선 기본 .NET Framework 4 의 `csc.exe` 로 작은 프로그램을 직접 빌드합니다(인터넷 다운로드 없음). macOS 는 빌드 없이 `osascript` 를 씁니다.
   `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe` 가 없으면 3번만 실패하고 나머지는 깔립니다.
 
 ## 설치
@@ -85,7 +87,7 @@ herdr 데스크톱 앱(herdr-app)에 아래 기능들을 깔아 주는 묶음입
 - **Nav history(12)는 설치만으로는 안 켜집니다 — 맨 위 띠 ← → 아이콘을 처음 누를 때 켜집니다**(팔레트 `Nav history: start` 로 켜도 같음). 켜지기 전엔 마우스 옆 버튼이 안 먹습니다. 마우스 옆 버튼은 mod 가 왼쪽 위에 띄운 2px 짜리 투명 창이 듣습니다(레이아웃 칸은 안 늘어남). `Nav history: stop` 으로 끈 뒤에도 아이콘을 누르면 다시 켜집니다. 키(Alt+Shift+←/→ 등)는 걸지 않고, 예전 판(0.19.x)이 건 키는 다시 설치할 때 걷어냅니다(다른 동작에 걸린 키는 그대로). 설정(`nav-history.json`: 마우스 끄기, 버튼 맞바꾸기, 기록 개수)은 팔레트 `Nav history: settings`.
 - `Ctrl+Shift+V` 가 원래 하던 글자 붙여넣기는 그대로 됩니다(클립보드가 글자일 때). 원래 단축키 설정은 `keys.json.bak-imagepaste` 로 백업됩니다.
 - 좌하단 Agents 에 안 보이는 Claude 탭이 있으면: 백그라운드로 돌던 세션을 `/resume` 으로 연 경우입니다 → `claude stop <id>` 후 그 탭에서 `claude --resume`.
-- `Alt+위/아래` 는 사이드바에 지금 보이는 칸(공간·상태·최근)의 목록 순서대로 세션을 옮깁니다(공간 칸은 위에서 아래로, 접힌 공간 안 세션도 거침). `Alt+←/→` 는 공간·상태·최근 칸을 왼쪽·오른쪽으로 바꿉니다(패널 이동은 `Alt+H/L`). `Ctrl+PageUp/PageDown` 이 상단 탭 순서입니다(버그 아님).
+- `Alt+위/아래`(macOS `Ctrl+Cmd+↑/↓`) 는 사이드바에 지금 보이는 칸(공간·상태·최근)의 목록 순서대로 세션을 옮깁니다(공간 칸은 위에서 아래로, 접힌 공간 안 세션도 거침). `Alt+←/→`(macOS `Ctrl+Cmd+←/→`) 는 공간·상태·최근 칸을 왼쪽·오른쪽으로 바꿉니다(패널 이동은 `Alt+H/L`). `Ctrl+PageUp/PageDown` 이 상단 탭 순서입니다(버그 아님).
 
 ## herdr 업데이트 후
 
@@ -120,11 +122,14 @@ herdr-custom/
 │   ├── install_spaces_tree.py      8
 │   ├── patchlib.py                 4·5·7 공용: 원본 mod 에서 다시 고친 내용 만들기(다를 때만 덮어씀)
 │   ├── featurelib.py               공용: 상태 판정·미리보기·같은 내용이면 안 쓰기·설치 기록·백업
+│   ├── appcheck.py                 공용: 앱 오류·앱에 없는 import 를 기능별로(상태 줄 끝 !!)
+│   ├── platforms.py                공용: Windows·macOS 가르기(HERDR_CUSTOM_PLATFORM 으로 바꿔 시험)
 │   └── apphome.py                  앱 설정 폴더 위치(HERDR_APP_HOME 으로 바꿀 수 있음)
 ├── tests/                          상태 판정·같은 내용이면 안 씀·done_hold 테스트 (python -m pytest tests)
+│   └── fixtures/                   플랫폼·앱 판별 기본 mod 원본(저장소엔 안 올림, test_platform_mods.py)
 └── assets/
     ├── title-sync/                 mod 원본 (main.js, mod.json)
-    ├── image-paste/                mod 원본 + clipimg.cs (설치 때 빌드)
+    ├── image-paste/                mod 원본 + clipimg.cs (Windows 만 설치 때 빌드, macOS 는 osascript)
     ├── nav-history/                12 원본 dawidope/herdr-nav-history 그대로(main.js, history.js, mod.json, LICENSE; keys*.json 은 원본 보관용·안 깖) + UPSTREAM.json(고정 commit·해시)
     ├── top-bar/                    12 맨 위 띠(← → + 창 버튼, 우리 mod)
     ├── claude-branch/              11 팝업 mod (main.js, mod.json, branch.svg) — 새 탭에 --fork-session

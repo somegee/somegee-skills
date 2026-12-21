@@ -3,6 +3,36 @@
 쓰거나 깔 때는 `SKILL.md` 2갈래와 `README.md` 만 보면 된다. 여기는 설치 스크립트·mod 코드를 고치거나,
 앱 업데이트로 `고칠 문장 못 찾음` 이 나왔을 때 보는 곳이다.
 
+## 플랫폼·앱 판 차이 (Windows·macOS, 0.35.0~) — 패치·mod 를 고칠 때 먼저 읽기
+
+0.34.0 은 Windows 앱만 보고 만들어서 macOS 앱(0.1.21, 기본 mod 2026-12-16 판)에서 여러 곳이 깨졌다. **같은 앱 판 번호여도 플랫폼마다 기본 mod 문장·API 가 다르다.** 앞으로 기능을 더하거나 패치를 고칠 땐 아래를 지킨다.
+
+**macOS 판이 Windows 판과 달랐던 곳(0.1.21, 2026-12-21 실측)**
+- herdr 모듈에 `checking` 이 없다(Windows 0.1.16+ 엔 있음). gpui-base 에 `ScrollHandle` 이 없다(`HoverCard` 는 있음).
+- agents: `leadPanes`·`labels` 가 없고 `lead(tab)`·`title(tab, l)` 로 이름을 짓는다. `nested` 로 거르는 줄이 없다.
+- spaces: `spaceAvatar()` 없음(`[...w.name][0]?.toUpperCase()`), 스크롤 손잡이·`on_size_change` 없음, 이름 줄에 `SIDE_MIN` 없음, loading 줄이 한 줄 꼴.
+- files: `under()` 없음, 제목이 `div().font_semibold().child("Files")` 한 꼴.
+- tabs: 0.34.0 의 대안 패치가 macOS 원본에 없는 `lead` 변수를 새 문장에서 써서 '최신'인데 화면에 `lead is not defined` 가 떴다.
+- 우리 mod 안의 경로: claude-notes `dataPath()` 가 이 PC 경로를 늘 `\` 로 만들어 macOS 에서 notes 를 못 읽었다 → 홈 경로에 `\` 가 없으면 `/` 로(0.35.0). 경로를 만들 땐 구분자를 홈·appHome 에서 따른다.
+
+**패치를 더하거나 고칠 때**
+1. 대안(`[(old, new), (old2, new2)]`)을 더하면 **그 대안의 new 문장이 쓰는 이름이 그 원본(old2 가 있는 판)에 실제로 있는지** 본다 — 다른 판에서 복사한 new 를 그대로 쓰지 않는다(`lead` 사례). 대안 이름 앞에 `# [mac]`·`# [win]` 주석으로 어느 판 문장인지 적는다.
+2. 앱 API 중 판·플랫폼마다 있을 수도 없을 수도 있는 것(`checking`·`ScrollHandle` 등)은 **이름 import 하지 않는다**: `import * as herdrApi from "herdr"; const checking = typeof herdrApi.checking === "function" ? herdrApi.checking : () => false;`(my-files·resume-all·claude-branch 와 같은 꼴). 이름 import 는 없는 판에서 mod 가 통째로 안 뜬다.
+3. 고정본(원본 그대로 두는 mod, nav-history)은 assets 를 고치지 않고 **설치 때 호환 층**을 씌운다: `install_nav_history.compat_main()` 이 `OPTIONAL_EXPORTS` 를 네임스페이스로 감싼다. 다른 이름이 또 문제면 그 목록에 더한다(해시 테스트는 assets 만 지킴).
+4. `tests/test_platform_mods.py` 를 Windows·macOS 원본 둘 다로 돌린다: 모든 패치가 걸림 + 앱이 안 내보내는 import 없음 + 정의 안 된 이름 없음(tsc TS2304·2552·2305·2724·2307). 원본은 `tests/fixtures/<플랫폼>-<판>/` 또는 `HERDR_MOD_SRC`(앱 코드라 .gitignore — 그 테스트 머리말에 넣는 법). tsc 는 `npm i -g typescript` 또는 `HERDR_TSC`.
+   - **진짜 macOS 원본이 없으면** 시험이 Windows 원본마다 `tests/make_mac_like_fixture.py` 로 'macOS 판처럼' 바꾼 원본을 임시로 만들어 같이 돌린다(보고된 macOS 차이 — leadPanes·labels·nested 없음, spaceAvatar·SIDE_MIN·ScrollHandle·on_size_change 없음, under() 없음, tabs 의 lead 없음, d.ts 에 checking·ScrollHandle 없음). 0.34.0 의 `lead` 버그를 이 흉내 원본이 TS2304 로 잡는 것을 확인했다. 새로 알게 된 macOS 차이는 이 흉내에 더한다. 흉내는 보고에 없는 차이를 못 잡으므로, macOS 에서 설치한 뒤 `--status` 의 `고칠 문장 못 찾음`·`!!` 가 최종 확인이다.
+   - 대안이 한 항목에만 걸려야 하는데 macOS 쪽은 앞 항목이 두 줄 몫을 한꺼번에 고친 경우, 뒷 항목의 mac 대안은 앞 항목이 남긴 표시를 그대로 두는 것(`(MARK, MARK)`)으로 둔다(예: sidebar_switch `MAC_LABEL_MARK`).
+5. `apply_patches` 는 못 찾은 문장을 **모두** 보여 준다(build 의 여러 단계를 끝까지 세어 `N곳: …`). 하나 고치고 다시 돌리는 일을 반복하지 않는다.
+
+**경로·셸·키**
+- PowerShell·`.exe`·`C:\\` 경로·`cmd` 는 **플랫폼 분기 안에서만** 쓴다. 판별은 파이썬 `scripts/platforms.py`(`HERDR_CUSTOM_PLATFORM=darwin` 으로 맥이 없는 PC 에서도 시험), mod 쪽은 `window()?.platform`(`"windows"`·`"macos"`).
+- macOS 쪽 도구: `osascript`(저장 창·클립보드), `open`, `ps -eo pid=,ppid=,args=`, `base64 -D`(받기), `/tmp`. 셸 한 줄은 sh 꼴(`cd '<경로>' && …`, 작은따옴표는 `'\''`).
+- 파이썬을 부를 땐 Windows `python`→`py`→`python3`, macOS·Linux `python3`→`python`(macOS 엔 python 이 없고, Windows python3 는 스토어 껍데기일 때가 많다 — 종료 코드 9009). 같이 쓰는 스크립트는 표준 라이브러리만, `-I` 로 돌린다.
+- 단축키는 플랫폼별 표로 둔다(SKILL.md 「지원 플랫폼·키」). macOS 는 Cmd 중심이고, Alt(⌥)+방향키는 macOS 기본 keys.json 의 terminal 묶음(단어 이동)이 global 보다 먼저 먹는다 + 한글 자판에선 Option 이 Alt 로 안 잡힐 수 있다 → macOS 키는 Ctrl+Cmd 조합(사용자 결정 2026-12-21). 키 걸기·확인·`--remove` 는 플랫폼마다(`install_agents_name_only.SWITCH_KEYS_BY_PLATFORM`·`LEGACY_KEYS_BY_PLATFORM`, `install_image_paste.KEYS_BY_PLATFORM`(그림 붙여넣기는 둘 다 Ctrl+Shift+V)), 다른 플랫폼 판이 잘못 건 키는 값이 우리 것일 때만 걷어낸다.
+- 플랫폼 전용 기능은 `setup.py` 의 `SUPPORT`·`UNSUPPORTED_WHY` 에 적는다 → 상태표 '이 플랫폼 미지원', 고르기 화면에서 빠지고 `--apply`·`--mine` 이 건너뜀.
+
+**설치 뒤 검증(필수)**: `setup.py --status` 줄 끝 `!!`(appcheck — `herdr-app status` 의 errors 를 기능별로 + 이 PC 앱 선언 파일 `mods/tabs/gpui-kit.d.ts`·`herdr.d.ts` 와 import 대조)가 없어야 끝이다. 파일 비교만으로는 '최신'이어도 화면이 깨질 수 있다.
+
 ## 원본에서 다시 고치기 (patchlib, 0.3.0~)
 
 - my-agents·my-tabs·my-spaces는 기본 mod 코드의 문장을 찾아 고친다. **적용할 때마다 원본 `mods/<기본>/main.js` 에서 처음부터 다시 고친 내용을 만들고, 복제본과 다를 때만 덮어쓴다**(`scripts/patchlib.py`).
@@ -90,6 +120,7 @@
 ## 그림 붙여넣기 (image-paste)
 
 앱은 Windows 로컬 창에 클립보드 **글자만** 붙인다. mod 가 `clipimg.exe`(설치 때 .NET Framework 4 `csc.exe` 로 빌드, 인터넷 안 씀)로 그림을 `C:\Users\Public\herdr-paste\paste-*.png` 에 저장하고 클립보드를 '복사한 파일'로 바꾼 뒤 `terminal.paste` → 경로가 들어가고 Claude 가 그림으로 읽는다. 원격 창이면 바로 `terminal.paste`(앱이 그림을 그 기기로 복사). Claude 자체 Alt+V 는 PowerShell 을 띄워 느려서 안 쓴다.
+- **macOS(0.35.0)**: 빌드 없음. mod 가 `osascript` 로 `the clipboard as «class PNGf»` 를 `/tmp/herdr-paste/paste-*.png` 에 쓰고 클립보드를 그 **경로 글자**로 바꾼 뒤 `terminal.paste`(그림이 없으면 `NOIMG` → 그냥 글자 붙여넣기). 하루 지난 그림은 `find -mtime +1 -delete`. 키는 Windows 와 같은 `ctrl-shift-v`(terminal 묶음, 사용자 결정 2026-12-21), `--remove` 면 그 키를 지운다(macOS 앱 기본엔 없는 키). 참고: macOS 로컬 창은 앱의 `terminal.paste_image` 가 Ctrl+V 를 터미널로 넘겨 Claude 가 클립보드를 직접 읽기도 한다 — 이 mod 는 경로로 붙여 Codex 등 다른 프로그램에서도 되게 한다.
 
 ## 탭 x 두 번 눌러 닫기 (my-tabs close-confirm, 0.9.0)
 
@@ -102,13 +133,13 @@
 - 재부팅·로그아웃·core 재시작으로 잃은 터미널은 같은 주소·이름표로 **셸만** 다시 뜬다(앱 AGENTS.md: 원래 명령은 다시 안 돌림). 플러그인 훅 `hooks/label_session.py` 가 붙인 `claude.session`(UUID)·`claude.project` 이름표는 남는다(재부팅 전 세션 id 그대로인 것 확인).
 - 구성: 팝업 mod `assets/resume-all/`(place none, dialog — 레이아웃 칸 없음) + my-tabs 의 `Resume` 버튼(`install_tabs_agent_name.py` 의 `RESUME_PATCHES`). 버튼은 **`mods/resume-all/main.js` 가 있을 때만** 넣는다(없는데 버튼만 있으면 눌러도 아무것도 안 뜸) → setup 순서 resume-all → my-tabs, `install_resume_all.py` 설치·`--remove` 뒤엔 `refresh()` 로 my-tabs 를 다시 맞춘다. `terminals` import 는 `ensure_imports` 로 넣는다(done-hold 가 `agents` 를 덧붙이므로 import 줄을 문장으로 패치하지 않음).
 - **후보 규칙이 두 곳에 있다** — my-tabs `resumableCount()` 와 resume-all `resumableTerminals()`(mod 끼리 import 불가). 한쪽만 고치면 버튼 숫자와 팝업 목록이 어긋난다 → `tests/test_resume_all.py::test_candidate_rule_matches_popup` 가 잡는다. 규칙: `state === "live"` · 주소에 `/` 없음(이 PC) · `!t.status && !t.program?.agent` · 두 이름표가 엄격한 패턴 · `panes()` 에 창이 있음.
-- 기록 읽기 `read_sessions.ps1`(읽기만): `$env:CLAUDE_CONFIG_DIR\projects` → `~\.claude\projects` 순으로 `<project>\<id>.jsonl` 을 한 번 훑는다. `cwd` = 처음 나오는 `"cwd"`, `last` = 마지막 assistant 줄(`{"parentUuid"` 로 시작 + `"role":"assistant"`)의 `timestamp`(없으면 파일 수정 시각으로 표시), 권한 모드 = `{"type":"permission-mode"…}` 줄 **과** user 줄의 최상위 `permissionMode`(도구 출력 속 같은 글자에 속지 않게 user 줄은 JSON 으로 파싱). 6MB 기록 약 2초. 입력 `-In "<id>:<project>,…"` 는 양쪽 다 패턴 검사(base64 안 씀).
-- PowerShell 5.1 함정: `... | ConvertFrom-Json` 은 배열을 한 덩어리로 감싼다 → 파이프 말고 `-InputObject`.
+- 기록 읽기 `read_sessions.py`(읽기만, 0.35.0 에 `.ps1` 에서 옮김 — Windows·macOS 공용, 표준 라이브러리, `python -I`): `$CLAUDE_CONFIG_DIR/projects` → `~/.claude/projects` 순으로 `<project>\<id>.jsonl` 을 한 번 훑는다. `cwd` = 처음 나오는 `"cwd"`, `last` = 마지막 assistant 줄(`{"parentUuid"` 로 시작 + `"role":"assistant"`)의 `timestamp`(없으면 파일 수정 시각으로 표시), 권한 모드 = `{"type":"permission-mode"…}` 줄 **과** user 줄의 최상위 `permissionMode`(도구 출력 속 같은 글자에 속지 않게 user 줄은 JSON 으로 파싱). 6MB 기록 약 2초. 입력은 첫 인자 `"<id>:<project>,…"` 하나, 양쪽 다 패턴 검사(base64 안 씀).
+- (옛 .ps1 판의 함정 — PowerShell 5.1 `ConvertFrom-Json` 파이프는 배열을 한 덩어리로 감쌌다. 파이썬 판엔 없음.) 설치는 남은 `read_sessions.ps1` 을 지운다(`OLD_FILES`). mod 는 파이썬을 Windows `python`→`py`→`python3`, macOS `python3`→`python` 순으로 부른다(9009·127 이면 다음). 이어하기 줄의 `cd` 는 셸 이름으로 가른다: cmd `cd /d`, PowerShell `Set-Location`, sh 계열(`-zsh`·bash·셸 이름 모름 + macOS) `cd '…' &&`.
 - 권한 옵션: 기록에 `bypassPermissions` 가 **한 번이라도** 있으면 `--dangerously-skip-permissions`(그 플래그로 시작해야만 들어가는 모드). 아니면 마지막 모드가 `acceptEdits`/`auto`/`dontAsk`/`plan` 이면 `--permission-mode <값>`, 그 밖(`default`/`manual`/없음)은 옵션 없음(`claude --help` 의 choices 기준).
 - 폴더: claude 는 기록 폴더(`claude.project` = 시작 폴더의 영숫자 외 문자를 `-` 로 바꾼 이름)와 맞는 폴더에서 열어야 기록을 찾는다 → 셸 cwd·기록의 첫 cwd 중 slug 가 맞는 쪽, 셸 cwd 와 다르면 앞에 `Set-Location -LiteralPath '<폴더>'; `(cmd 면 `cd /d "<폴더>" && `). 줄 만들기 `resumeLine()` 은 `tests/test_resume_all.py` 가 node 로 확인.
 - 보내기: mod 의 `hc(["send", 주소, 줄])`. 앱 프로세스엔 `HC_TERMINAL_ID` 가 없어 `<hc from>` 태그로 안 감싸진다(셸에 그대로 입력됨 확인). 오버레이가 닫히면 진행 중인 호출이 취소될 수 있어 **전부 보낸 뒤** `closeOverlay`.
 - **삭제(0.12.0):** Ctrl+C·`/exit` 로 일부러 끈 세션도 후보가 돼서 줄마다 `삭제` 를 뒀다. `hc label <주소> claude.session= claude.project=`(`key=` 는 지우기, 서버 hc 로 확인)로 이름표만 지운다 → 두 곳 후보 규칙에서 빠져 버튼 숫자도 준다. 탭·셸·`.jsonl` 은 안 건드린다(되돌리기 어려운 지우기를 피함). 줄 클릭은 체크 토글이라 버튼은 `on_mouse_down`·`on_click` 둘 다 `stop_propagation`. 인자 만들기 `forgetArgs()` 는 테스트가 node 로 확인.
-- 원격 기기는 뺐다: 그쪽엔 이름표 훅이 안 돌았고 읽기 스크립트가 PowerShell 이다. 넣으려면 `exec(..., { on: machine })` + POSIX 판 읽기 스크립트.
+- 원격 기기는 뺐다: 기록이 그 기기에 있다. 읽기 스크립트는 이제 파이썬이라, 넣으려면 `exec(python3, ..., { on: machine })` 로 그 기기에 스크립트를 보내 돌리면 된다(아직 안 함).
 - 시험: 2026-11-17 사용자 PC(herdr-app 0.1.16, 플러그인 0.9.1 위 손 적용)에서 `hc server stop` → `start` 뒤 여러 세션을 한 번에 이어하는 것까지 사용자가 확인. 플러그인판(0.9.2) my-tabs 패치는 서버에 앱 원본이 없어 가짜 원본으로만 시험했다 → PC 에서 `setup.py --apply resume-all,my-tabs --force` 뒤 `herdr-app check` 로 확인.
 
 ## 오른쪽 패널 Notes (claude-notes, 0.16.0)
@@ -128,6 +159,7 @@
 - 방식: 지금 탭에 `/branch` 를 치지 않는다 — `hc send` 로는 슬래시 명령이 안 먹고, Claude 가 일하는 중이면 못 친다. 대신 `claude --resume <id> --fork-session`(대화를 복사해 새 세션 id 로 엶 = `/branch` 와 같은 일)을 **새 탭**에서 연다. 그래서 지금 탭 = 원래 세션, 새 탭 = 갈래(사용자 결정 2026-11-30, 새 탭 이름은 안 붙임 — 앱 기본 번호 → Claude 제목).
 - 구성: 팝업 mod `assets/claude-branch/`(place none, dialog) + my-tabs 의 `Branch` 버튼(`BRANCH_PATCHES`, mod 가 있을 때만). 팝업은 열리자마자 일하고, 되면 알림 + `closeOverlay`, 안 되면 까닭을 그린다. `checking()` 이면 아무것도 안 한다(`herdr-app check` 가 init 을 진짜로 돌림).
 - 세션 id = `focused().terminal` 의 이름표 `claude.session`. 옵션·폴더 = `hc(["get", 주소, "--json"])` 의 `foreground`(지금 도는 프로세스의 argv·cwd — `terminals()` 엔 없음). **Windows 에서 셸 탭에 `claude` 를 쳐서 켠 경우 foreground 가 셸(pwsh.exe, 셸 pid)로 잡힌다**(회사 PC 앱 0.1.18 실측, 2026-12-01 — `+` 메뉴처럼 argv 가 처음부터 claude 인 탭은 claude.exe 로 잡힘). 그래서 foreground 가 claude 가 아니면 `Get-CimInstance Win32_Process`(claude·node·cmd·pwsh·powershell 만, UTF-8 출력)로 셸 pid 아래 3단계까지 claude 를 찾는다 — 네이티브 `claude.exe` 는 자식, npm 판은 `cmd(claude.cmd) → node …\claude-code\cli.js` 라 손자(`findClaudeArgv`). 폴더는 셸 cwd(자식 cwd 는 Win32_Process 로 못 읽음). 그래도 없으면 멈춘다. npm 판은 가짜 목록 시험만, 실측은 네이티브만. 셸만 남은 탭은 Resume 쪽이 맡는다.
+- **macOS·Linux 이 PC(0.35.0)**: 셸 아래 claude 찾기는 PowerShell 대신 `ps -eo pid=,ppid=,args=`(원격 기기와 같은 길, `processLister(platform, machine)`). 로그인 셸은 argv0 이 `-zsh`.
 - 물려줄 옵션은 허용 목록(`KEEP_FLAGS`·`KEEP_VALUE_FLAGS`): 권한(`--dangerously-skip-permissions`·`--allow-dangerously-skip-permissions`·`--permission-mode`)·`--model`·`--add-dir`·`--plugin-dir`·`--settings`·`--mcp-config`. 세션을 정하는 `--resume`·`-c`·`--session-id`·`--fork-session`·`-p` 와 첫 메시지는 뺀다. 창 안에서 Shift+Tab 으로 바꾼 권한 모드는 안 따라간다(시작 옵션 기준).
 - 갈래 이름(사용자 결정 2026-11-30): 갈래는 `/rename` 이름까지 복사해 탭·`/resume` 목록이 원래와 똑같아져서 `--name "<원래 이름>_br"` 을 붙인다(이미 있는 탭 이름이면 `_br2`, `_br3` …, 갈래의 갈래는 뒤 번호만 올림). 원래 이름 = `hc get` 의 `title`(Claude 가 내보내는 창 제목, 일하는 중 표시 ✳·점자 스피너는 뗌), 없거나 `Claude Code` 같은 기본 제목이면 이름 붙인 탭 이름, 그것도 없으면 `--name` 없이. 창 제목이 바뀌면 탭 이름은 title-sync 가 따라간다. `/resume` 목록의 `HEAD` 는 git 브랜치 칸(폴더가 git 저장소가 아니면 늘 HEAD)이라 손댈 수 없다.
 - 새 탭: `run("tab.new", {space, folder, argv, focus: true})`. `focus: true` 면 **지금 탭 바로 오른쪽**에 생긴다(2026-11-30 `herdr-app do` 로 확인 — `focus: false` 는 맨 끝). argv 는 앱이 대화형 셸로 감싸 돌리므로(`powershell -NoExit -Command "& 'claude' …"`) claude 를 끝내도 셸이 남는다. 새 claude 가 시작하면 세션 이름표 훅이 새 id 를 단다.

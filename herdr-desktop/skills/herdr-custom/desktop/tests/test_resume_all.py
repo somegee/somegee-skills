@@ -38,9 +38,9 @@ def test_install_twice_then_remove(home):
     code, out = run(home, "install_resume_all.py")
     assert code == 0 and "바뀜 → 최신" in out, out
     mod = home / "mods" / "resume-all"
-    assert sorted(os.listdir(mod)) == ["main.js", "mod.json", "read_sessions.ps1", "resume.svg"]
+    assert sorted(os.listdir(mod)) == ["main.js", "mod.json", "read_sessions.py", "resume.svg"]
     manifest = json.loads((home / ".herdr-custom" / "installed.json").read_text(encoding="utf-8"))
-    assert "mods/resume-all/read_sessions.ps1" in manifest
+    assert "mods/resume-all/read_sessions.py" in manifest
 
     before = tree(home)
     code, out = run(home, "install_resume_all.py")
@@ -131,7 +131,8 @@ def test_candidate_rule_matches_popup():
 
 def resume_line_js() -> str:
     src = read_main()
-    parts = [re.search(r"^const %s = .*;$" % n, src, re.M).group(0) for n in ("MODES", "slug", "samePath", "isCmd")]
+    names = ("MODES", "slug", "samePath", "isCmd", "isPwsh", "isPosixShell", "shq")
+    parts = [re.search(r"^const %s = .*;$" % n, src, re.M).group(0) for n in names]
     fn = re.search(r"^export function resumeLine\(row\) \{\n.*?^\}$", src, re.S | re.M).group(0)
     return "\n".join(parts + [fn.replace("export ", "")])
 
@@ -154,6 +155,18 @@ CASES = [
     ({"cwd": "c:\\work\\proj\\", "project": "c--work-proj-", "shell": "powershell",
       "info": {"cwd": r"C:\work\proj", "mode": "default"}},
      "claude --resume %s" % SID),
+    # macOS zsh(로그인 셸은 argv0 이 -zsh) → sh 꼴 cd, 작은따옴표는 '\'' 로
+    ({"cwd": "/Users/me", "project": "-Users-me-it-s", "shell": "-zsh", "posix": True,
+      "info": {"cwd": "/Users/me/it's", "mode": "plan"}},
+     "cd '/Users/me/it'\\''s' && claude --resume %s --permission-mode plan" % SID),
+    # 셸 이름을 몰라도 macOS(posix) 면 sh 꼴
+    ({"cwd": "/Users/me", "project": "-Users-me-proj", "shell": "", "posix": True,
+      "info": {"cwd": "/Users/me/proj", "bypass": True}},
+     "cd '/Users/me/proj' && claude --resume %s --dangerously-skip-permissions" % SID),
+    # Windows Git Bash
+    ({"cwd": r"C:\Users\me", "project": "C--work-proj", "shell": r"C:\Program Files\Git\bin\bash.exe",
+      "info": {"cwd": r"C:\work\proj"}},
+     "cd 'C:\\work\\proj' && claude --resume %s" % SID),
 ]
 
 
@@ -211,3 +224,60 @@ def test_no_named_import_of_0116_only_exports():
 def test_codex_resume():
     script = resume_line_js() + f"\nconsole.log(resumeLine({{agent:'codex',session:'{SID}'}}))"
     assert subprocess.check_output([NODE, "-e", script], text=True).strip() == f"codex --no-daemon resume {SID}"
+
+
+# ---- 기록 읽기(read_sessions.py) — Windows·macOS 공용, 표준 라이브러리만 ----
+
+READER = os.path.join(DESKTOP, "assets", "resume-all", "read_sessions.py")
+PROJ = "-Users-me-proj"
+
+
+def write_transcript(root, lines):
+    d = root / ".claude" / "projects" / PROJ
+    d.mkdir(parents=True)
+    (d / (SID + ".jsonl")).write_text("\n".join(json.dumps(x, ensure_ascii=False, separators=(",", ":")) for x in lines) + "\n", encoding="utf-8")
+
+
+def run_reader(home_dir, arg, extra_env=None):
+    env = {**os.environ, "HOME": str(home_dir), "USERPROFILE": str(home_dir), **(extra_env or {})}
+    env.pop("CLAUDE_CONFIG_DIR", None)
+    env.update(extra_env or {})
+    out = subprocess.run([sys.executable, "-I", READER, arg], capture_output=True, timeout=30, env=env)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout.decode("utf-8"))
+
+
+def test_reader_reads_cwd_last_answer_and_modes(tmp_path):
+    write_transcript(tmp_path, [
+        {"type": "permission-mode", "permissionMode": "bypassPermissions"},
+        {"parentUuid": None, "type": "user", "cwd": "/Users/me/proj", "permissionMode": "default",
+         "message": {"role": "user", "content": "permissionMode 이야기만 함"}},
+        {"parentUuid": "a", "type": "assistant", "timestamp": "2026-12-20T01:02:03.456Z", "message": {"role": "assistant"}},
+        {"parentUuid": "b", "type": "user", "permissionMode": "plan", "message": {"role": "user"}},
+    ])
+    got = run_reader(tmp_path, "%s:%s,bad:x,%s:../etc" % (SID, PROJ, SID))
+    assert got[0]["found"] and got[0]["cwd"] == "/Users/me/proj"
+    assert got[0]["last"] == "2026-12-20T01:02:03.456Z"
+    assert got[0]["bypass"] is True and got[0]["mode"] == "plan"
+    assert re.match(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$", got[0]["mtime"])
+    assert got[1] == {"s": "bad", "found": False} and got[2] == {"s": SID, "found": False}
+
+
+def test_reader_follows_claude_config_dir_and_codex(tmp_path):
+    cfg = tmp_path / "keyring"
+    d = cfg / "projects" / PROJ
+    d.mkdir(parents=True)
+    (d / (SID + ".jsonl")).write_text('{"parentUuid":null,"cwd":"/x"}\n', encoding="utf-8")
+    codex = tmp_path / "codex" / "sessions" / "2026" / "12" / "20"
+    codex.mkdir(parents=True)
+    (codex / ("rollout-2026-12-20T00-00-00-%s.jsonl" % SID)).write_text("{}\n", encoding="utf-8")
+    got = run_reader(tmp_path, "%s:%s,%s:@codex" % (SID, PROJ, SID),
+                     {"CLAUDE_CONFIG_DIR": str(cfg), "CODEX_HOME": str(tmp_path / "codex")})
+    assert got[0]["found"] and got[0]["cwd"] == "/x" and got[0]["last"] is None
+    assert got[1] == {"s": SID, "found": True}
+
+
+def test_popup_runs_python_reader_not_powershell():
+    src = read_main()
+    assert "read_sessions.py" in src and 'exec("powershell"' not in src
+    assert '"python3", "python"' in src  # macOS 는 python3 먼저

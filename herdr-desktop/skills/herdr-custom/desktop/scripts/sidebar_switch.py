@@ -7,7 +7,7 @@
 - 상태 칸 = my-agents Priority(묶음 이름 한글), 최근 칸 = 마지막으로 본 순서(보는 동안은 순서 고정, 다른 칸 갔다 오면 다시 정렬).
   본 시각·칸 고른 때는 늘 보이는 스위치 mod 가 shared sidebar.seenAt·sidebar.viewAt 으로 적는다(0.24.2).
 - Alt+↑/↓(앱 agent.next/prev)는 지금 보이는 칸 순서를 따른다(0.31.0): 공간 칸 = my-spaces publishOrder, 상태·최근 칸 = my-agents.
-- Alt+←/→ 는 스위치 mod 의 prev/next(keys.json 은 install_agents_name_only.SWITCH_KEYS, 0.32.0).
+- Alt+←/→(macOS Ctrl+Cmd+←/→) 는 스위치 mod 의 prev/next(keys.json 은 install_agents_name_only.SWITCH_KEYS_BY_PLATFORM, 0.32.0·0.35.0).
 - 두 목록의 세션 줄에 마우스를 올리면 사이드바 오른쪽에 카드(HoverCard): 공간·기기·주소·에이전트·상태·notes 진행·컨텍스트.
   notes 는 ~/.claude/notes-data, 컨텍스트는 이 PC의 Claude 상태줄 기록 또는 Codex 세션 기록에서 읽는다.
 - 스위치가 레이아웃에 없으면 패치한 코드는 예전과 똑같이 돈다(switchOn() 으로 가름). 그래서 패치는 늘 넣는다.
@@ -95,8 +95,9 @@ CARD_JS = DISPLAY_NAME_JS + (
     f"const CARD_READER = {json.dumps(_READER)};\n"
 ) + r'''
 // [sidebar-switch] 사이드바 세 칸 스위치(mods/sidebar-switch)와 맞물리는 부분 + 세션 줄 툴팁(HoverCard)
-function sessionPanels(all) {
-  return { leads: leadPanes(all), byAddress: new Map(all.map(p => [p.terminal, p])) };
+// leadsOf 는 부르는 쪽 원본의 leadPanes — macOS agents 판엔 그 함수가 없어 여기서 이름으로 부르지 않는다(0.35.0)
+function sessionPanels(all, leadsOf) {
+  return { leads: leadsOf ? leadsOf(all) : new Map(), byAddress: new Map(all.map(p => [p.terminal, p])) };
 }
 const SWITCH_MOD = "sidebar-switch";
 const switchOn = () => JSON.stringify(layout() ?? null).includes('"' + SWITCH_MOD + '"');
@@ -270,13 +271,23 @@ PUBLISH_ORDER_JS = r'''  // [sidebar-switch] 공간 칸을 보는 동안 Alt+↑
   }
 '''
 
+AGENTS_LABEL_MAC = 'return tab ? title(tab, lead(tab)) : a.title || a.program?.name || "";'
+MAC_LABEL_MARK = "// [sidebar-switch] codex 이름(mac)"
+SWITCH_FILTER_JS = r'''    const sw = switchOn();
+    if (sw) list = list.filter((a) => passMachine(swMachine(a.address)) && !(busyOnly() && a.status === "idle" && !a.focused));
+'''
+
 AGENTS_PATCHES = [
     (AGENTS_ORDER_OLD, AGENTS_ORDER_NEW),
     ("const when = this.since(a);", "const when = Math.max(this.since(a), Number(a.since) || 0);"),
     ("t[g.status] ?? t.dim", "g.status ? sessionTime(t, g.status, 0, 0).color : t.dim"),
-    ("const leads = leadPanes(panes());", "const { leads, byAddress } = sessionPanels(panes());"),
-    ("const label = (a) => labels.get(a.address);",
-     "const label = (a) => codexDisplayName(labels.get(a.address), byAddress.get(a.address));"),
+    # [mac] macOS 0.1.21 agents 판엔 leadPanes·labels 가 없고 lead(tab)·title(tab, l) 로 이름을 짓는다 →
+    # 그 return 문장을 감싼다. 두 번째 항목의 mac 쪽은 첫 항목이 남긴 표시를 그대로 두는 것(이미 감쌌음)
+    [("const leads = leadPanes(panes());", "const { leads, byAddress } = sessionPanels(panes(), leadPanes);"),
+     (AGENTS_LABEL_MAC, "return codexDisplayName(" + AGENTS_LABEL_MAC[len("return "):-1] + ", panes().find((p) => p.terminal === a.address)); " + MAC_LABEL_MARK)],
+    [("const label = (a) => labels.get(a.address);",
+      "const label = (a) => codexDisplayName(labels.get(a.address), byAddress.get(a.address));"),
+     (MAC_LABEL_MARK, MAC_LABEL_MARK)],
     (r'''import { v_flex, h_flex } from "gpui-base";''',
      r'''import { v_flex, h_flex, HoverCard } from "gpui-base";'''),
     (r'''function find(node, id) {''',
@@ -287,12 +298,11 @@ function find(node, id) {'''),
 const RECENT_SORT = { id: "recent", label: "Recent", icon: "clock" };
 const SECTION_KO = { 4: "확인 필요", 3: "끝남", 2: "작업 중", 1: "쉬는 중" };
 const sortOf = () => (switchOn() ? (shared("sidebar.view") === "recent" ? RECENT_SORT : SORTS[0]) : SORTS.find((s) => s.id === shared("agents.sort")) ?? SORTS[0]);'''),
-    (r'''    list = list.filter((a) => a.pinned || !nested.has(a.address));
-''',
-     r'''    list = list.filter((a) => a.pinned || !nested.has(a.address));
-    const sw = switchOn();
-    if (sw) list = list.filter((a) => passMachine(swMachine(a.address)) && !(busyOnly() && a.status === "idle" && !a.focused));
-'''),
+    # [mac] macOS 판엔 nested 로 거르는 줄이 없다 → this.hold(list); 바로 뒤(정렬 전)에 넣는다
+    [(r'''    list = list.filter((a) => a.pinned || !nested.has(a.address));
+''', r'''    list = list.filter((a) => a.pinned || !nested.has(a.address));
+''' + SWITCH_FILTER_JS),
+     ("this.hold(list);\n", "this.hold(list);\n" + SWITCH_FILTER_JS)],
     (r'''    if (byPriority) list = [...list].sort(''',
      r'''    // [sidebar-switch] 최근 칸: 들어올 때 한 번만 순서를 정하고, 보는 동안은 눌러도 순서가 안 바뀐다(새 세션만 맨 위).
     // 본 시각(sidebar.seenAt)과 칸을 고른 때(sidebar.viewAt)는 늘 보이는 스위치 mod 가 적는다 —
@@ -359,8 +369,9 @@ const sortOf = () => (switchOn() ? (shared("sidebar.view") === "recent" ? RECENT
 ]
 
 SPACES_PATCHES = [
-    (r'''import { v_flex, h_flex, ScrollHandle } from "gpui-base";''',
-     r'''import { v_flex, h_flex, ScrollHandle, HoverCard } from "gpui-base";'''),
+    [(r'''import { v_flex, h_flex, ScrollHandle } from "gpui-base";''',
+      r'''import { v_flex, h_flex, ScrollHandle, HoverCard } from "gpui-base";'''),
+     (r'''import { v_flex, h_flex } from "gpui-base";''', r'''import { v_flex, h_flex, HoverCard } from "gpui-base";''')],  # [mac] ScrollHandle 없음
     (r'''function find(node, id) {''',
      mark_done.MARK_JS + SPACE_CLOSE_JS + CARD_JS + r'''
 function find(node, id) {'''),
@@ -373,9 +384,13 @@ function find(node, id) {'''),
     (r'''    const machineNames = [null, ...remote];''',
      r'''    const machineNames = [null, ...remote].filter((m) => !sw || passMachine(m));
     this.publishOrder(rows, machineNames);'''),
-    (r'''      if (loading(null) && !rows.length) return [loadingRow(null)];''',
-     r'''      this.publishOrder(rows, [null]);
+    [(r'''      if (loading(null) && !rows.length) return [loadingRow(null)];''',
+      r'''      this.publishOrder(rows, [null]);
       if (loading(null) && !rows.length) return [loadingRow(null)];'''),
+     # [mac] macOS 판은 한 줄 꼴: if (!remote.length) return loading(null) && !rows.length ? [loadingRow(null)] : rows.map(draw);
+     (r'''if (!remote.length) return loading(null) && !rows.length ?''',
+      r'''if (!remote.length) this.publishOrder(rows, [null]);
+      if (!remote.length) return loading(null) && !rows.length ?''')],
     (r'''  keptRows(m, t, collapsed) {''',
      PUBLISH_ORDER_JS + r'''
   keptRows(m, t, collapsed) {

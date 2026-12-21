@@ -154,7 +154,7 @@ METHODS = r'''
 
   leads() {
     const s = this.snap();
-    if (!s.leads) s.leads = sessionPanels(panes());
+    if (!s.leads) s.leads = sessionPanels(panes(), leadPanes);
     return s.leads;
   }
 
@@ -619,20 +619,28 @@ MACHINE_OLD = '.when(!collapsed, el => el.child(div().flex_1().truncate().child(
 MACHINE_NEW = ('.when(!collapsed, el => el.child(h_flex().flex_1().min_w(0).gap(6).items_center().child(div().truncate().child(m ?? "This computer"))'
                '.when(connected, (c) => c.child(div().flex_none().child(String(mine.reduce((n, r) => n + this.sessionsOf(r.w).length, 0))))))')
 SIZE_OLD = ".on_size_change((_size, cx) => { if (this.activeAt >= 0) { this.scroll.scroll_to_item(this.activeAt); cx.notify(); } })"
+# [mac] macOS 0.1.21 판(2026-12-16 기본 mod)은 문장이 다르다 — 칩은 spaceAvatar() 없이 첫 글자, 이름 줄엔 SIDE_MIN 없음,
+# 목록 칸엔 스크롤 손잡이(ScrollHandle — macOS gpui-base 엔 없음)·on_size_change 가 없다 → 칸 높이 재기를 목록 칸에 새로 단다.
+CHIP_MAC = '.child([...w.name][0]?.toUpperCase() ?? "?")'
+NAME_MAC = ".child(div().flex_shrink(0).max_w(150).truncate().text_color(t.foreground).child(w.name))"
+LIST_MAC = '.child(v_flex().flex_1().min_h(0).px(8).pb(14).overflow_y_scrollbar().mode("always")'
+MEASURE_JS = "this.listH = Math.round(size.height / (Number(settings()?.zoom) || 1)); "
+
+BARE_JS = "    const bare = !on && !tree && this.sessionsOf(w).length === 0; // 세션이 없는 공간: 낮고 흐린 줄\n"
 
 ROW_PATCHES = [
-    ("    const on = w.active;\n    const fromIndex",
-     "    const on = w.active;\n"
-     "    const bare = !on && !tree && this.sessionsOf(w).length === 0; // 세션이 없는 공간: 낮고 흐린 줄\n"
-     "    const fromIndex"),
+    [("    const on = w.active;\n    const fromIndex", "    const on = w.active;\n" + BARE_JS + "    const fromIndex"),
+     ("    const on = w.active;\n    const colors", "    const on = w.active;\n" + BARE_JS + "    const colors")],  # [mac]
     ("      .h(rowHeight({ tree }))\n", "      .h(bare ? BARE_ROW_H : rowHeight({ tree }))\n"),
-    (CHIP_OLD, CHIP_NEW),
-    (NAME_OLD, NAME_OLD.replace("t.foreground", "bare ? t.dim : t.foreground")),
+    [(CHIP_OLD, CHIP_NEW), (CHIP_MAC, '.when(bare, (c) => c.opacity(0.5))' + CHIP_MAC)],  # [mac] 칩 크기는 그대로, 흐리게만
+    [(NAME_OLD, NAME_OLD.replace("t.foreground", "bare ? t.dim : t.foreground")),
+     (NAME_MAC, NAME_MAC.replace("t.foreground", "bare ? t.dim : t.foreground"))],  # [mac]
     ("          .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1()),\n",
      "          .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1())\n"
      "          .when(!this.isOpen(w) && this.sessionsOf(w).length > 0, (el) => el.child(this.rollup(w, t))),\n"),
     (MACHINE_OLD, MACHINE_NEW),
-    (SIZE_OLD, SIZE_OLD.replace("(_size, cx) => { ", "(size, cx) => { this.listH = Math.round(size.height / (Number(settings()?.zoom) || 1)); ")),
+    [(SIZE_OLD, SIZE_OLD.replace("(_size, cx) => { ", "(size, cx) => { " + MEASURE_JS)),
+     (LIST_MAC, LIST_MAC + ".on_size_change((size, _cx) => { " + MEASURE_JS + "})")],  # [mac]
 ]
 
 DROP_BORDER = "      .when(this.dropOver === w.id, (el) => el.border(1.5).border_dashed().border_color(t.accent).bg(t.hover))\n"

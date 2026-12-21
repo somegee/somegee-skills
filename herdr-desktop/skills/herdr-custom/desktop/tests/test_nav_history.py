@@ -376,3 +376,17 @@ def test_setup_lists_nav_history_before_my_tabs(home, fake_app):
     _c, status = run_env(home, fake_app=fake_app, script="setup.py")
     names = [ln.split()[0] for ln in status.splitlines() if ln and not ln.startswith(" ")]
     assert names.index("nav-history") < names.index("my-tabs")
+
+
+def test_installed_main_wraps_checking_for_apps_without_it():
+    """macOS 앱 0.1.21 의 herdr 모듈엔 checking 이 없다 → 설치본은 이름 import 대신 네임스페이스로(0.35.0). assets 원본은 그대로."""
+    import install_nav_history as nh
+    import appcheck
+    src = open(os.path.join(nh.SRC, "main.js"), "rb").read()
+    out = nh.compat_main(src).decode("utf-8")
+    assert "checking," in src.decode("utf-8")  # 원본은 이름 import(해시 테스트가 지킴)
+    no_checking = {"herdr": {"focused", "panes", "spaces", "layout", "run", "props", "theme", "appHome", "readTextFile",
+                             "openOverlay", "closeOverlay", "nextCommand", "notify", "shared"}}
+    assert appcheck.missing_imports(out, no_checking) == []
+    assert 'typeof herdrCompat.checking === "function"' in out
+    assert nh.compat_main(nh.compat_main(src)) == nh.compat_main(src)  # 두 번 걸어도 같음

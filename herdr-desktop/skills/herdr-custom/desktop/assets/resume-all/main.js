@@ -5,7 +5,7 @@
 // "지금은 에이전트가 안 도는 셸 + 세션 이름표 있음" 인 이 PC 터미널을 후보로 보여 주고,
 // 고른 것마다 그 셸에 `claude --resume <id> [권한 옵션]` 을 입력한다(탭 자리·이름은 그대로).
 //
-// 대화 기록(~/.claude/projects/<project>/<id>.jsonl)은 read_sessions.ps1 이 읽는다(읽기만 함):
+// 대화 기록(~/.claude/projects/<project>/<id>.jsonl)은 read_sessions.py 가 읽는다(읽기만 함, Windows·macOS 공용 — 0.35.0 에 .ps1 에서 옮김):
 //   마지막 답변 시각, 시작 폴더, 권한 모드(한 번이라도 bypassPermissions 였으면 --dangerously-skip-permissions).
 // 열 때: my-tabs 의 Resume 버튼 → openOverlay({ mod: "resume-all", kind: "dialog", ... }).
 // 줄마다 `삭제`: 일부러 끈(Ctrl+C) 세션은 그 터미널의 세션 이름표를 지워 목록·버튼 숫자에서 뺀다.
@@ -13,7 +13,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { terminals, panes, spaces, exec, hc, appHome, props, closeOverlay, theme, notify } from "herdr";
+import { terminals, panes, spaces, exec, hc, appHome, props, closeOverlay, theme, notify, window } from "herdr";
 import * as herdrApi from "herdr";
 
 // checking() 은 앱 0.1.16 부터 있다. 이름으로 import 하면 0.1.15 에선 mod 가 아예 안 뜬다
@@ -28,6 +28,10 @@ const SEND_TIMEOUT_MS = 20000;
 const MODES = new Set(["acceptEdits", "auto", "dontAsk", "plan"]);
 const MODE_LABEL = { bypass: "권한 생략", acceptEdits: "편집 자동 허용", auto: "auto", dontAsk: "dontAsk", plan: "plan", none: "기본" };
 const WARN = "#e5a50a";
+// 기록 읽기에 쓸 파이썬 — Windows 는 python 이 보통이고 python3 는 스토어 안내 껍데기일 때가 많다, macOS 는 python3 만 있다.
+const isWin = () => window()?.platform === "windows";
+export const PYTHONS = { windows: ["python", "py", "python3"], other: ["python3", "python"] };
+const NOT_FOUND_CODES = new Set([9009, 127]); // Windows 스토어 껍데기·셸의 '명령 없음'
 
 // my-tabs 의 버튼 숫자와 같은 규칙이어야 한다(그쪽에도 같은 함수가 있음).
 export function resumableTerminals() {
@@ -49,6 +53,7 @@ function candidates() {
       session: SESSION_RE.test(t.labels["codex.session"] ?? "") ? t.labels["codex.session"] : t.labels["claude.session"],
       project: t.labels["claude.project"],
       shell: String(t.argv?.[0] ?? ""),
+      posix: !isWin(), // 셸 이름을 모르면 Windows 는 PowerShell, 그 밖은 sh 꼴로 옮긴다
       cwd: p?.cwd ?? t.cwd ?? null,
       space: where?.space.name ?? "",
       tab: where?.tab.name ?? t.address,
@@ -64,6 +69,9 @@ export function forgetArgs(address) {
 const slug = (path) => path.replace(/[^A-Za-z0-9]/g, "-");
 const samePath = (a, b) => (a ?? "").replace(/[\\/]+$/, "").toLowerCase() === (b ?? "").replace(/[\\/]+$/, "").toLowerCase();
 const isCmd = (shell) => /(^|[\\/])cmd(\.exe)?$/i.test(shell);
+const isPwsh = (shell) => /(^|[\\/])(pwsh|powershell)(\.exe)?$/i.test(shell);
+const isPosixShell = (shell) => /(^|[\\/-])(ba|z|fi|k|da|tc|c)?sh(\.exe)?$/i.test(shell);
+const shq = (s) => `'${s.replace(/'/g, "'\\''")}'`;
 
 // 이 셸에 입력할 한 줄. 세션 기록 폴더(claude.project)와 맞는 폴더에서 이어야 claude 가 기록을 찾는다.
 export function resumeLine(row) {
@@ -72,10 +80,26 @@ export function resumeLine(row) {
   const want = [row.cwd, info.cwd].find((f) => f && slug(f) === row.project) ?? info.cwd ?? null;
   let cd = "";
   if (want && !samePath(want, row.cwd)) {
-    cd = isCmd(row.shell) ? `cd /d "${want}" && ` : `Set-Location -LiteralPath '${want.replace(/'/g, "''")}'; `;
+    cd = isCmd(row.shell) ? `cd /d "${want}" && `
+      : !isPwsh(row.shell) && (row.posix || isPosixShell(row.shell)) ? `cd ${shq(want)} && `
+      : `Set-Location -LiteralPath '${want.replace(/'/g, "''")}'; `;
   }
   const flags = info.bypass ? " --dangerously-skip-permissions" : MODES.has(info.mode) ? ` --permission-mode ${info.mode}` : "";
   return `${cd}claude --resume ${row.session}${flags}`;
+}
+
+// read_sessions.py 를 이 PC 의 파이썬으로 — 없는 이름은 건너뛰고 다음 것을 쓴다(exec 는 못 띄우면 reject).
+async function readSessions(arg) {
+  const script = `${appHome()}/mods/resume-all/read_sessions.py`;
+  let last = null;
+  for (const py of isWin() ? PYTHONS.windows : PYTHONS.other) {
+    try {
+      const res = await exec(py, ["-I", script, arg], { timeout: READ_TIMEOUT_MS });
+      if (!NOT_FOUND_CODES.has(res.code)) return res;
+      last = res;
+    } catch (e) { last = { code: -1, stdout: "", stderr: String(e?.message ?? e) }; }
+  }
+  return { ...(last ?? { code: -1, stdout: "" }), stdout: "[]", stderr: "파이썬(python3·python)을 못 찾아 대화 기록을 못 읽음" };
 }
 
 function modeOf(info) {
@@ -106,9 +130,8 @@ export default class ResumeAll extends View {
     if (checking() || !this.rows.length) { this.loading = false; return; }
     cx.spawn(async (cx) => {
       try {
-        const script = `${appHome()}\\mods\\resume-all\\read_sessions.ps1`;
         const arg = this.rows.map((r) => `${r.session}:${r.agent === "codex" ? "@codex" : r.project}`).join(",");
-        const res = !arg ? {code: 0, stdout: "[]"} : await exec("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-In", arg], { timeout: READ_TIMEOUT_MS });
+        const res = !arg ? {code: 0, stdout: "[]"} : await readSessions(arg);
         const list = JSON.parse(res.stdout.trim() || "[]");
         const by = new Map((Array.isArray(list) ? list : [list]).map((i) => [i.s, i]));
         for (const r of this.rows) {

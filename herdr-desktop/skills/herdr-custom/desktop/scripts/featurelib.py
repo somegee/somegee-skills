@@ -34,11 +34,12 @@ BACKUP_DIR = os.path.join(STATE_DIR, "backup")
 KEYS = os.path.join(APP_HOME, "keys.json")
 
 LATEST, STALE, MISSING, HAND, PATCH, ERROR = "latest", "stale", "missing", "hand-edited", "patch-missing", "error"
+UNSUPPORTED = "unsupported"  # 이 플랫폼에선 안 까는 기능(setup.py SUPPORT, 0.35.0)
 LABELS = {
     LATEST: "최신", STALE: "낡음", MISSING: "없음", HAND: "손으로 고친 흔적",
-    PATCH: "고칠 문장 못 찾음(앱 업데이트)", ERROR: "오류",
+    PATCH: "고칠 문장 못 찾음(앱 업데이트)", ERROR: "오류", UNSUPPORTED: "이 플랫폼 미지원",
 }
-EXIT_CODES = {LATEST: 0, STALE: 10, MISSING: 11, HAND: 12, PATCH: 13, ERROR: 14}
+EXIT_CODES = {LATEST: 0, STALE: 10, MISSING: 11, HAND: 12, PATCH: 13, ERROR: 14, UNSUPPORTED: 15}
 NEEDS_APPLY = (STALE, MISSING)  # setup.py --apply 가 이름 없이 고르는 상태
 
 
@@ -80,19 +81,23 @@ class Status:
     detail: str = ""
     files: tuple = field(default_factory=tuple)  # (상대 경로, same|missing|differs|unrecorded|hand-edited)
     checks: tuple = field(default_factory=tuple)  # (label, ok)
+    # 파일은 맞아도 앱에서 안 뜰 것(앱 오류·앱이 안 내보내는 import) — appcheck.problems, setup.py 가 채운다(0.35.0)
+    problems: tuple = field(default_factory=tuple)
 
     @property
     def label(self) -> str:
         return LABELS[self.state]
 
     def line(self) -> str:
-        return "%-12s %s%s" % (self.feature, self.label, "(%s)" % self.detail if self.detail else "")
+        extra = " !! " + " / ".join(self.problems) if self.problems else ""
+        return "%-12s %s%s%s" % (self.feature, self.label, "(%s)" % self.detail if self.detail else "", extra)
 
     def as_dict(self) -> dict:
         return {
             "feature": self.feature, "state": self.state, "label": self.label, "detail": self.detail,
             "files": [{"path": p, "state": s} for p, s in self.files],
             "checks": [{"label": c, "ok": ok} for c, ok in self.checks],
+            "problems": list(self.problems),
         }
 
 

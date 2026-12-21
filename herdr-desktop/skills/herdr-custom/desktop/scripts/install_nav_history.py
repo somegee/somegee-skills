@@ -10,7 +10,10 @@ mod 는 레이아웃 칸이 없고(place: none) 켜면 왼쪽 위에 2px 짜리 
   python install_nav_history.py            # 낡음·없음이면 설치, 최신이면 '변경 없음'
   python install_nav_history.py --status   # 상태 한 줄(--json) / --dry-run 미리보기
   python install_nav_history.py --remove   # 켜 둔 창을 끄고 mod 폴더·맨 위 띠를 지운다 (기록 data/nav-history 는 남김)
-앱 0.1.16 이상이 필요하다(mod 가 `checking` 을 쓴다).
+앱 0.1.16 이상이 필요하다.
+**호환 층(0.35.0):** 원본 main.js 는 `checking` 을 "herdr" 에서 이름으로 import 하는데, macOS 앱(0.1.21)의 herdr 모듈엔 그 이름이 없어
+mod 가 아예 안 떴다("Could not find export 'checking'"). assets 는 원본 그대로 두고(해시 테스트), **설치할 때만** compat_main() 이
+그 import 를 네임스페이스로 바꿔 없으면 늘 false 로 쓴다(my-files·resume-all 과 같은 방식). 다른 이름도 같은 꼴이면 OPTIONAL_EXPORTS 에 더한다.
 설치만으로는 안 켜진다. 상단 ← → 아이콘을 처음 누르면 아이콘이 켜 준다(팔레트 'Nav history: start' 와 같은 길, 0.20.1~) —
 그 뒤로는 앱을 켤 때마다 저절로 켜진다. 'Nav history: stop' 으로 끈 뒤에도 아이콘을 누르면 다시 켜진다.
 `herdr-app do mod.open` 으로 켜지 않는다(claude-notes 에서 레이아웃 바깥에 칸이 생긴 적이 있음).
@@ -32,7 +35,7 @@ from install_title_sync import (  # noqa: E402
 )
 import top_bar  # noqa: E402
 import install_tabs_agent_name  # noqa: E402
-from featurelib import KEYS, Check, Plan, read_bytes, run_cli, write_json_if_changed  # noqa: E402
+from featurelib import KEYS, Check, PatchError, Plan, Want, read_bytes, run_cli, write_if_changed, write_json_if_changed  # noqa: E402
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
@@ -44,7 +47,11 @@ BAR_FILES = ("main.js", "mod.json")
 BAR_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", top_bar.MOD)
 BAR_DIR = os.path.join(APP_HOME, "mods", top_bar.MOD)
 BACKUP = KEYS + ".bak-navhistory"
-MIN_APP = (0, 1, 16)  # mod 가 `checking` 을 이름으로 import 한다 — 없는 앱에선 mod 가 아예 안 뜬다
+MIN_APP = (0, 1, 16)  # 원본을 만든 판. checking 은 compat_main 이 감싸므로 더는 이 판 때문이 아니다
+# 앱 판·플랫폼에 따라 "herdr" 가 안 내보내는 이름 — 이름으로 import 하면 mod 가 통째로 안 뜬다 → 설치 때 감싼다
+OPTIONAL_EXPORTS = ("checking",)
+HERDR_NAMED_IMPORT = re.compile(r'import\s*\{([^}]*)\}\s*from\s*"herdr";')
+COMPAT_NS = "herdrCompat"
 APP_CALL_TIMEOUT_SECONDS = 10
 VERSION_RE = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 DATA_DIR = os.path.join(APP_HOME, "data", MOD)  # 원본이 기록(history.json)·끔 표시(off)를 두는 곳
@@ -126,6 +133,31 @@ def key_checks() -> tuple:
     return (Check("예전에 건 키가 남음(%s)" % names, False, "keys.json 에서 걷어냄: " + names),)
 
 
+def compat_main(src: bytes) -> bytes:
+    """원본 main.js 에서 OPTIONAL_EXPORTS 를 이름 import 에서 빼고, 네임스페이스로 읽어 없으면 늘 false 인 함수로 둔다.
+    원본이 그 이름을 import 하지 않으면 그대로. import 꼴이 바뀌어 못 찾으면 멈춘다(말없이 깨진 채 깔리지 않게)."""
+    text = src.decode("utf-8")
+    m = HERDR_NAMED_IMPORT.search(text)
+    if not m:
+        raise PatchError('nav-history 원본에서 "herdr" import 를 못 찾음(원본이 바뀐 듯) — compat_main 을 맞출 것')
+    names = [n.strip() for n in m.group(1).split(",") if n.strip()]
+    wrap = [n for n in OPTIONAL_EXPORTS if n in names]
+    if not wrap:
+        return src
+    kept = [n for n in names if n not in wrap]
+    shims = "".join('\nconst %s = typeof %s.%s === "function" ? %s.%s : () => false;' % (n, COMPAT_NS, n, COMPAT_NS, n) for n in wrap)
+    new_import = ("import {\n  %s,\n} from \"herdr\";\n" % ", ".join(kept)
+                  + "// [herdr-custom 호환 층] 앱 판·플랫폼에 따라 없는 이름(macOS 0.1.21 등): %s — 이름 import 면 mod 가 안 뜸\n" % ", ".join(wrap)
+                  + 'import * as %s from "herdr";' % COMPAT_NS + shims)
+    return (text[:m.start()] + new_import + text[m.end():]).encode("utf-8")
+
+
+def mod_wants() -> tuple:
+    """설치본이 돼야 할 nav-history 파일 — main.js 만 호환 층을 씌운 것."""
+    return tuple(Want(w.path, compat_main(w.content)) if os.path.basename(w.path) == "main.js" else w
+                 for w in asset_wants(SRC, MOD_DIR, FILES))
+
+
 def run_state() -> str:
     """켜짐·아직 안 켬·꺼 둠 — 원본은 켜면 기록 파일을 쓰고, stop 하면 off 를 남긴다(start 가 지움).
     기록 파일로만 가르므로 앱이 지금 켜져 있는지는 모른다(앱을 다시 켜면 추적 창도 저절로 다시 뜬다)."""
@@ -147,7 +179,7 @@ def plan() -> Plan:
     version = app_version()
     if version is not None and version < MIN_APP:
         return Plan(FEATURE, error="앱 %s 이상이 필요함(지금 %s)" % (".".join(map(str, MIN_APP)), ".".join(map(str, version))))
-    return Plan(FEATURE, files=asset_wants(SRC, MOD_DIR, FILES) + asset_wants(BAR_SRC, BAR_DIR, BAR_FILES),
+    return Plan(FEATURE, files=mod_wants() + asset_wants(BAR_SRC, BAR_DIR, BAR_FILES),
                 checks=key_checks() + (own_layout_check(), bar_check(target_layout())),
                 present=os.path.exists(os.path.join(MOD_DIR, "main.js")), note=run_state())
 
@@ -188,7 +220,8 @@ def drop_bar() -> None:
 
 
 def install() -> None:
-    changed = copy_assets(SRC, MOD_DIR, FILES) + copy_assets(BAR_SRC, BAR_DIR, BAR_FILES)
+    changed = [os.path.basename(w.path) for w in mod_wants() if write_if_changed(w.path, w.content)]
+    changed += copy_assets(BAR_SRC, BAR_DIR, BAR_FILES)
     print("mod 파일:", ", ".join(changed) + " 바꿈" if changed else "그대로")
     drop_our_keys()
     place_bar()

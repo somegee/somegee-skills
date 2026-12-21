@@ -8,6 +8,7 @@ herdr 기본 레이아웃(main·terminals·win98)은 읽기 전용이다. 앱을
 덮어쓰고, 고친 파일은 <name>-edited 로 치워 버린다. 그래서 기본 레이아웃을 쓰는 중이면
 먼저 `layout.clone` 으로 내 레이아웃(my-<name>)을 만들어 전환한 뒤 그 복제본에 칸을 넣는다.
 """
+import glob
 import io
 import json
 import os
@@ -42,6 +43,10 @@ def app_exe():
     local = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "herdr-app", "herdr-app.exe")
     if os.path.exists(local):
         return local
+    # macOS: PATH 에 없으면 앱 묶음 안(0.35.0)
+    for app in sorted(glob.glob("/Applications/*.app/Contents/MacOS/herdr-app")
+                      + glob.glob(os.path.expanduser("~/Applications/*.app/Contents/MacOS/herdr-app"))):
+        return app
     sys.exit("herdr-app 실행 파일을 못 찾음 — 앱 설치·실행 여부 확인")
 
 

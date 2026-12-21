@@ -1,4 +1,4 @@
-"""herdr 앱(Windows)에 resume-all mod 를 설치한다 (재부팅 뒤 셸만 남은 Claude 세션 골라서 일괄 이어하기).
+"""herdr 앱(Windows·macOS)에 resume-all mod 를 설치한다 (재부팅 뒤 셸만 남은 Claude 세션 골라서 일괄 이어하기).
 
 재부팅·로그아웃·core 재시작 뒤 터미널은 같은 주소·이름표로 셸만 다시 뜨고 claude 는 다시 안 돈다.
 플러그인 훅(hooks/label_session.py)이 붙인 claude.session·claude.project 이름표는 남으므로,
@@ -16,25 +16,36 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from install_title_sync import APP_HOME, asset_wants, copy_assets  # noqa: E402
-from featurelib import Plan, run_cli  # noqa: E402
+from featurelib import Check, Plan, run_cli  # noqa: E402
 import install_tabs_agent_name  # noqa: E402
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 FEATURE = MOD = install_tabs_agent_name.RESUME_MOD
-FILES = ("main.js", "read_sessions.ps1", "mod.json", "resume.svg")
+FILES = ("main.js", "read_sessions.py", "mod.json", "resume.svg")
+# 예전 판이 깔던 파일 — 설치 때 지운다(0.35.0 에 기록 읽기를 PowerShell 에서 파이썬으로 옮김, macOS 도 되게)
+OLD_FILES = ("read_sessions.ps1",)
 SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", MOD)
 MOD_DIR = os.path.join(APP_HOME, "mods", MOD)
 
 
+def leftovers() -> list:
+    return [n for n in OLD_FILES if os.path.exists(os.path.join(MOD_DIR, n))]
+
+
 def plan():
+    left = leftovers()
     return Plan(FEATURE, files=asset_wants(SRC, MOD_DIR, FILES),
+                checks=(Check("예전 파일이 남음: " + ", ".join(left), not left, "지움: " + ", ".join(left)),),
                 present=os.path.exists(os.path.join(MOD_DIR, "main.js")))
 
 
 def install():
     changed = copy_assets(SRC, MOD_DIR, FILES)
     print("mod 파일:", ", ".join(changed) + " 바꿈" if changed else "그대로")
+    for name in leftovers():
+        os.remove(os.path.join(MOD_DIR, name))
+        print("예전 파일 지움:", name)
     install_tabs_agent_name.refresh()  # my-tabs 가 있으면 Resume 버튼을 넣는다(없으면 my-tabs 설치 때 들어감)
 
 

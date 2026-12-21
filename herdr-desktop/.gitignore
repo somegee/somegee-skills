@@ -4,3 +4,5 @@ __pycache__/
 # gpui-shell 이 mod 폴더에 만드는 편집기용 파일
 gpui-kit.d.ts
 jsconfig.json
+# 앱 기본 mod 원본(tests/test_platform_mods.py 용) — 앱 코드라 공개 저장소에 안 올린다
+skills/herdr-custom/desktop/tests/fixtures/

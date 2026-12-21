@@ -198,3 +198,27 @@ def test_mod_parses(tmp_path):
     shutil.copy(MAIN_JS, p)
     r = subprocess.run([NODE, "--check", str(p)], capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stderr
+
+
+@pytest.mark.skipif(not NODE, reason="node 없음")
+def test_local_mac_uses_ps(tmp_path):
+    """macOS 이 PC(0.35.0): PowerShell 대신 ps. 로그인 셸은 argv0 이 '-zsh'."""
+    ps = "\n".join([
+        "  501   1 -zsh",
+        "  777 501 /Users/me/.local/bin/claude --permission-mode acceptEdits",
+    ])
+    script = "const herdrApi = {};\n" + mod_pure_source() + "\n".join([
+        "console.log(JSON.stringify({",
+        "  win: processLister('windows', null), mac: processLister('macos', null), linux: processLister('linux', null),",
+        "  remoteFromWin: processLister('windows', 'homeserver'), unknown: processLister(undefined, null),",
+        "  argv: findClaudeArgv(psToProcs(%s), 501)," % json.dumps(ps),
+        "}));",
+    ])
+    p = tmp_path / "mac.mjs"
+    p.write_text(script, encoding="utf-8")
+    r = subprocess.run([NODE, str(p)], capture_output=True, text=True, encoding="utf-8", timeout=30)
+    assert r.returncode == 0, r.stderr
+    got = json.loads(r.stdout)
+    assert (got["win"], got["mac"], got["linux"], got["remoteFromWin"]) == ("powershell", "ps", "ps", "ps")
+    assert got["unknown"] == "ps"
+    assert got["argv"] == ["/Users/me/.local/bin/claude", "--permission-mode", "acceptEdits"]

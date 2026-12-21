@@ -32,8 +32,11 @@ NL = "\n"
 PATCHES = [
     # 이름 없는 에이전트 탭은 번호 대신 프로그램 이름.
     # 앱 0.1.16 부터 원본 label() 이 이미 이름 없는 탭에 프로그램 이름(에이전트면 그 실시간 제목)을 보인다. Codex 작업 폴더 접미사만 감춘다.
+    # [mac] 첫 대안의 원본(0.1.15 이하·macOS 0.1.21 판)엔 lead 변수가 없다 — 0.34.0 은 새 문장에서 lead 를 써서
+    # macOS 에서 'lead is not defined'(0.35.0 에 고침). 그 탭의 에이전트 창(없으면 첫 창)을 여기서 찾는다.
     [('const name = /^tb\\d+$/.test(c.name) ? program?.name ?? "Terminal" : c.name;',
-      'const name = codexDisplayName(/^tb\\d+$/.test(c.name) || (!c.named && program?.agent) ? program?.name ?? "Terminal" : c.name, lead);'),
+      'const name = codexDisplayName(/^tb\\d+$/.test(c.name) || (!c.named && program?.agent) ? program?.name ?? "Terminal" : c.name, '
+      'panes().find((p) => p.tab === c.id && p.program?.agent) ?? panes().find((p) => p.tab === c.id));'),
      ("const name = label(c, lead);", "const name = codexDisplayName(label(c, lead), lead);")],
     # 드래그 중 끼워질 자리에 점선 — 누른 채 다른 탭 위에 올라가면 그 탭 기억
     ("      return h_flex().id(`tab-${c.id}`).h(29)",
@@ -278,7 +281,7 @@ def patches() -> list:
 
 
 def patched(src: str) -> str:
-    src = apply_patches(src, patches(), BASE)
+    src = ensure_imports(apply_patches(src, patches(), BASE), ("panes",))  # [mac] 대안이 panes() 를 쓴다
     if has_resume():
         src = ensure_imports(src, ("terminals",))
     return DISPLAY_NAME_JS + done_hold.apply(src, BASE)

@@ -8,8 +8,8 @@
 // Claude 가 일하는 중에도 된다.
 //
 // 세션 id 는 이름표 claude.session(herdr-desktop 훅), 옵션·폴더는 그 터미널에서 지금 도는 claude 프로세스
-// (hc get --json 의 foreground.argv·cwd)에서 읽는다. Windows 에서 셸에 claude 를 쳐서 켠 탭은 foreground 가 셸로 잡혀서
-// 셸 아래(3단계까지) claude 프로세스의 CommandLine 을 읽는다(폴더는 셸 cwd).
+// (hc get --json 의 foreground.argv·cwd)에서 읽는다. 셸에 claude 를 쳐서 켠 탭은 foreground 가 셸로 잡힐 수 있어
+// 셸 아래(3단계까지) claude 프로세스의 명령줄을 읽는다(폴더는 셸 cwd) — Windows 는 PowerShell Win32_Process, macOS·Linux 는 ps.
 // 다른 기기(원격, 주소 '<기기>/tNN') 탭도 된다(0.20.3): 그 기기 공간에 tab.new 하면 그 기기에서 돈다. 이름표·hc get 은
 // 원격 주소 그대로 읽고, foreground 가 셸이면 그 기기에서 ps 로 셸 아래 claude 를 찾는다(Linux 등 ps 가 있는 기기).
 // 열 때: my-tabs 의 Branch 버튼 → openOverlay({ mod: "claude-branch", kind: "dialog", ... }).
@@ -17,7 +17,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { focused, terminals, spaces, hc, exec, run, props, closeOverlay, theme, notify } from "herdr";
+import { focused, terminals, spaces, hc, exec, run, props, closeOverlay, theme, notify, window } from "herdr";
 import * as herdrApi from "herdr";
 
 // checking() 은 앱 0.1.16 부터 있다. 이름으로 import 하면 0.1.15 에선 mod 가 아예 안 뜬다 → 없으면 늘 false.
@@ -112,6 +112,11 @@ export function findClaudeArgv(list, rootPid) {
   return null;
 }
 
+// 셸 아래 claude 를 찾을 도구: 이 PC 가 Windows 면 PowerShell(Win32_Process), 그 밖(macOS·Linux)과 원격 기기는 ps (0.35.0).
+export function processLister(platform, machine) {
+  return !machine && platform === "windows" ? "powershell" : "ps";
+}
+
 // 원격 주소 '<기기>/tNN' 의 기기 이름. 이 PC 터미널이면 null.
 export function machineOf(address) {
   const s = String(address ?? "");
@@ -161,8 +166,8 @@ const PS_ARGS = ["-eo", "pid=,ppid=,args="];
 async function claudeUnder(shell, machine) {
   const pid = Number(shell?.pid);
   if (!pid) return null;
-  if (machine) { // 다른 기기: 그 기기의 ps (Windows 기기면 실패 → null)
-    const r = await exec("ps", PS_ARGS, { on: machine, timeout: PS_TIMEOUT_MS });
+  if (processLister(window()?.platform, machine) === "ps") { // macOS·Linux 이 PC, 또는 다른 기기의 ps (Windows 기기면 실패 → null)
+    const r = await exec("ps", PS_ARGS, machine ? { on: machine, timeout: PS_TIMEOUT_MS } : { timeout: PS_TIMEOUT_MS });
     if (r.code !== 0) return null;
     const found = findClaudeArgv(psToProcs(r.stdout), pid);
     return found ? { argv: found, cwd: shell.cwd } : null;

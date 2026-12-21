@@ -37,7 +37,7 @@ export function splitAddress(address) {
   return MACHINE_RE.test(machine) ? { machine, id: s.slice(i + 1) } : { machine: null, id: s };
 }
 
-// 이 PC 의 홈: appHome() = <홈>\.config\herdr-app (HERDR_APP_HOME 을 바꾼 PC 는 못 맞춘다 → null).
+// 이 PC 의 홈: appHome() = <홈>\.config\herdr-app (Windows) · <홈>/.config/herdr-app (macOS) (HERDR_APP_HOME 을 바꾼 PC 는 못 맞춘다 → null).
 export function homeFromAppHome(app) {
   const m = String(app ?? "").match(/^(.*?)[\\/]\.config[\\/]herdr-app[\\/]?$/);
   return m ? m[1] : null;
@@ -46,7 +46,9 @@ export function homeFromAppHome(app) {
 // notes-data 안 상대 경로 → 읽을 경로. 원격은 그 기기 홈 기준 상대 경로, 이 PC 는 절대 경로.
 export function dataPath(rel, machine, home) {
   if (machine) return ".claude/notes-data/" + rel;
-  return home ? home + "\\.claude\\notes-data\\" + rel.replace(/\//g, "\\") : null;
+  if (!home) return null;
+  // 구분자는 홈 경로를 따른다 — Windows 는 '\', macOS·Linux 는 '/'(0.35.0 전엔 늘 '\' 라 macOS 에서 못 읽었다)
+  return home.includes("\\") ? home + "\\.claude\\notes-data\\" + rel.replace(/\//g, "\\") : home + "/.claude/notes-data/" + rel;
 }
 
 // 읽을 노트 파일 후보(앞에서부터). 상태 파일의 file 이 형식에 맞으면 그것만.

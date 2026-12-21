@@ -16,6 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts"))
 import install_spaces_tree as spaces_tree  # noqa: E402
 import sidebar_switch as ss  # noqa: E402
+from patchlib import flat  # noqa: E402
 
 NODE = shutil.which("node")
 
@@ -86,15 +87,15 @@ def test_duplicate_switch_is_not_ok_and_gets_fixed():
 def test_patches_are_unique_targets_and_card_shared():
     for old, new in ss.AGENTS_PATCHES + ss.SPACES_PATCHES:
         assert old and old != new
-    assert sum(ss.CARD_JS in new for _o, new in ss.AGENTS_PATCHES) == 1
-    assert sum(ss.CARD_JS in new for _o, new in ss.SPACES_PATCHES) == 1
+    assert sum(ss.CARD_JS in new for _o, new in flat(ss.AGENTS_PATCHES)) == 1
+    assert sum(ss.CARD_JS in new for _o, new in flat(ss.SPACES_PATCHES)) == 1
     assert "withCard(" in ss.CARD_JS and 'anchor("left_center")' in ss.CARD_JS
 
 
 def test_spaces_rows_take_since_from_since_of_which_also_reads_app_since():
     """스위치가 켜지면 my-agents 는 stack 의 안 보이는 칸이라 공유값(agent.since)이 낡을 수 있다.
     my-spaces 줄·카드의 지난 시간은 sinceOf 에서 오고, sinceOf 는 앱 값(a.since)도 본다(늦은 쪽)."""
-    spaces_rows = "".join(new for _o, new in ss.SPACES_PATCHES)
+    spaces_rows = "".join(new for _o, new in flat(ss.SPACES_PATCHES))
     assert "rowCard(t, a, { name: nm, since, now, close: a.pane ? closeButton(t, a) : null })" in spaces_rows  # 카드도 줄과 같은 since
     assert "const since = this.sinceOf(a);" in spaces_tree.METHODS  # 줄의 since 는 sinceOf
     method = re.search(r"  sinceOf\(a\) \{\n.*?\n  \}\n", spaces_tree.METHODS, re.S).group(0)
@@ -167,8 +168,8 @@ const exec = async (cmd, args) => {
 def test_codex_display_name_and_space_icons():
     import install_tabs_agent_name as tabs
 
-    assert any("codexDisplayName" in new for _, new in ss.AGENTS_PATCHES)
-    assert any("codexDisplayName" in new for _, new in ss.SPACES_PATCHES)
+    assert any("codexDisplayName" in new for _, new in flat(ss.AGENTS_PATCHES))
+    assert any("codexDisplayName" in new for _, new in flat(ss.SPACES_PATCHES))
     assert all("codexDisplayName" in new for _, new in tabs.PATCHES[0])
     assert ".when(a.program?.icon" in spaces_tree.METHODS
     script = r"""
@@ -228,9 +229,9 @@ const hc=async args=>{calls.push(args);return {code:0,stdout:JSON.stringify({tur
 
 def test_alt_arrow_order_follows_shown_view():
     """Alt+↑/↓(agent.next/prev) 순서: 상태·최근 칸은 my-agents, 공간 칸은 my-spaces 가 setAgentOrder 로 내놓는다."""
-    agents_new = dict(ss.AGENTS_PATCHES)[ss.AGENTS_ORDER_OLD]
+    agents_new = dict(flat(ss.AGENTS_PATCHES))[ss.AGENTS_ORDER_OLD]
     assert 'if (!sw || shared("sidebar.view") === "status" || shared("sidebar.view") === "recent") setAgentOrder(' in agents_new
-    spaces_new = "".join(new for _o, new in ss.SPACES_PATCHES)
+    spaces_new = "".join(new for _o, new in (e[0] if isinstance(e, list) else e for e in ss.SPACES_PATCHES))  # Windows 판 대안
     assert spaces_new.count("this.publishOrder(rows,") == 2  # 기기 하나일 때·여럿일 때
     assert "publishOrder(rows, machineNames) {" in spaces_new
     src = 'import { spaces, run } from "herdr";\n'
@@ -267,13 +268,14 @@ def test_publish_order_spaces_view_machine_then_space_then_tab():
 
 def test_status_and_recent_cards_have_close_button_too():
     """상태·최근 칸(my-agents) 카드에도 공간 칸처럼 「세션 닫기」(3초 안에 두 번)."""
-    agents_new = "".join(new for _o, new in ss.AGENTS_PATCHES)
+    agents_new = "".join(new for _o, new in flat(ss.AGENTS_PATCHES))
     assert agents_new.count(ss.SPACE_CLOSE_JS) == 1
     assert "close: a.pane ? closeButton(t, a) : null" in agents_new
 
 
-def test_alt_left_right_keys_switch_views_and_restore():
+def test_alt_left_right_keys_switch_views_and_restore(monkeypatch):
     import install_agents_name_only as ag
+    monkeypatch.setenv("HERDR_CUSTOM_PLATFORM", "win32")
     keys = {"global": {"alt-left": "pane.go:left", "alt-right": "pane.go:right", "alt-h": "pane.go:left"}, "terminal": {"ctrl-v": "x"}}
     on = ag.keyed(keys, True)
     assert on["global"]["alt-left"] == "sidebar-switch.prev" and on["global"]["alt-right"] == "sidebar-switch.next"
@@ -285,6 +287,23 @@ def test_alt_left_right_keys_switch_views_and_restore():
     mine = {"global": {"alt-left": "tab.prev", "alt-right": "pane.go:right"}}
     assert ag.keyed(mine, True)["global"]["alt-left"] == "tab.prev"  # 손으로 건 다른 동작은 그대로
     assert ag.keys_ok(ag.keyed(mine, True))
+
+
+def test_mac_keys_are_ctrl_cmd_arrows_and_drop_old_alt(monkeypatch):
+    """macOS(사용자 결정 2026-12-21): Ctrl+Cmd+←/→ = 칸, Ctrl+Cmd+↑/↓ = 세션 이동. 0.34.0 이 건 Alt+←/→ 는 걷어내고 다시 안 건다."""
+    import install_agents_name_only as ag
+    monkeypatch.setenv("HERDR_CUSTOM_PLATFORM", "darwin")
+    old = {"global": {"alt-left": "sidebar-switch.prev", "alt-right": "sidebar-switch.next", "cmd-]": "agent.next"},
+           "terminal": {"alt-left": "send:\u001bb"}}
+    on = ag.keyed(old, True)
+    assert on["global"] == {"cmd-]": "agent.next", "ctrl-cmd-left": "sidebar-switch.prev", "ctrl-cmd-right": "sidebar-switch.next",
+                            "ctrl-cmd-up": "agent.prev", "ctrl-cmd-down": "agent.next"}
+    assert on["terminal"] == old["terminal"]  # 단어 이동(앱 기본)은 그대로
+    assert ag.keys_ok(on) and not ag.keys_ok(old)
+    assert ag.keyed(on, False)["global"] == {"cmd-]": "agent.next"}  # 되돌리면 우리 키만 빠짐(앱 기본엔 없는 키)
+    mine = {"global": {"ctrl-cmd-left": "tab.prev"}}
+    assert ag.keyed(mine, True)["global"]["ctrl-cmd-left"] == "tab.prev"  # 손으로 건 다른 동작은 그대로
+    assert "Ctrl+Cmd" in ag.keys_label()
 
 
 def test_switch_mod_handles_prev_and_next():

@@ -52,6 +52,12 @@ INIT_JS = NL.join([
 ])
 
 # 원본 files 문장(앱 0.1.2x, 사용자 PC 시험판 diff 기준) → 바꿀 문장. 이름 참조 mods/files/ → mods/my-files/ 는 rename_self 가 한다.
+TITLE_WIN = '.child((bare ? div().font_medium() : div().font_semibold()).child("Files"))'
+TITLE_MAC = '.child(div().font_semibold().child("Files"))'
+JUMP_HOME_JS = (NL
+                + '        .when(Boolean(location().jumped), el => el.child(div().id("files-home").cursor_pointer().text_size(11).text_color(t.muted).hover(s => s.text_color(t.foreground))' + NL
+                + '          .on_click((_e, cx) => { mfJumpTo(null); this.refresh(cx); cx.notify(); }).child("⟲ 탭 폴더")))')
+
 PATCHES = [
     # 지금 탭의 위치를 baseLocation 으로 두고, 그 위에 경로 이동을 덮는 location() 을 helpers.js 가 새로 만든다
     ("function location() {", "function baseLocation() {"),
@@ -59,10 +65,15 @@ PATCHES = [
     ("  init(_props, cx) {" + NL + "    this.saved = new Map();", INIT_JS),
     ("  toggle(path, cx) {", "@@METHODS@@  toggle(path, cx) {"),
     # 줄마다: 원격 전체 경로·받은 기록·받는 중
-    ("mark = this.marks[under(this.root, path)];" + NL,
-     "mark = this.marks[under(this.root, path)];" + NL
-     + "      const full = under(this.root, path), mfk = mfKey(this.on, full);" + NL
-     + "      const got = !entry.dir && this.on && mfDownloads()[mfk], busy = this.mfBusy.has(mfk);" + NL),
+    # [mac] macOS 0.1.21 판엔 under() 가 없고 경로를 바로 잇는다
+    [("mark = this.marks[under(this.root, path)];" + NL,
+      "mark = this.marks[under(this.root, path)];" + NL
+      + "      const full = under(this.root, path), mfk = mfKey(this.on, full);" + NL
+      + "      const got = !entry.dir && this.on && mfDownloads()[mfk], busy = this.mfBusy.has(mfk);" + NL),
+     ("mark = this.marks[`${this.root}/${path}`];" + NL,
+      "mark = this.marks[`${this.root}/${path}`];" + NL
+      + "      const full = `${this.root}/${path}`, mfk = mfKey(this.on, full);" + NL
+      + "      const got = !entry.dir && this.on && mfDownloads()[mfk], busy = this.mfBusy.has(mfk);" + NL)],
     # 클릭 = 열기·받기(원본은 글자 미리보기 → 우클릭 메뉴로), 우클릭 = 메뉴
     ("        .on_click((_e, cx) => entry.dir ? this.toggle(path, cx) : this.show(path, cx))",
      "        .on_click((_e, cx) => { this.mfMenu = null; if (entry.dir) this.toggle(path, cx); else this.mfClick(path, full, cx); })" + NL
@@ -76,10 +87,8 @@ PATCHES = [
      "      if (this.mfMenu === path) out.push(entry.dir ? this.dirMenuRow(path, full, t) : this.menuRow(path, full, t));" + NL
      + "      if (entry.dir && open) this.rows(path, depth + 1, out, t);"),
     # 머리: 옮긴 상태면 ⟲ 탭 폴더, 그 아래 경로 입력 칸
-    ('.child((bare ? div().font_medium() : div().font_semibold()).child("Files"))',
-     '.child((bare ? div().font_medium() : div().font_semibold()).child("Files"))' + NL
-     + '        .when(Boolean(location().jumped), el => el.child(div().id("files-home").cursor_pointer().text_size(11).text_color(t.muted).hover(s => s.text_color(t.foreground))' + NL
-     + '          .on_click((_e, cx) => { mfJumpTo(null); this.refresh(cx); cx.notify(); }).child("⟲ 탭 폴더")))'),
+    # [mac] macOS 0.1.21 판 제목은 bare 갈래 없이 font_semibold 한 꼴
+    [(TITLE_WIN, TITLE_WIN + JUMP_HOME_JS), (TITLE_MAC, TITLE_MAC + JUMP_HOME_JS)],
     ('      .when(!this.file, el => el.child(v_flex().id("files-tree")',
      '      .when(!this.file, el => el.child(h_flex().id("files-path").h(30).flex_none().mx(8).mt(6).px(8).items_center().rounded(7).border_1().border_color(t.border).bg(t.input ?? t.background)' + NL
      + "        .child(Input.new(this.mfInput).flex_1().h_full().text_size(12).text_color(t.foreground))))" + NL

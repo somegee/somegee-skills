@@ -167,6 +167,8 @@ def test_mod_pure_functions(tmp_path):
         "  remote: splitAddress('server/t12'), local: splitAddress('t65'),",
         "  home: homeFromAppHome('C:\\\\Users\\\\u\\\\.config\\\\herdr-app'),",
         "  p1: dataPath('sessions/x.json', null, 'C:\\\\u'), p2: dataPath('_all.json', 'server', null),",
+        "  macHome: homeFromAppHome('/Users/me/.config/herdr-app'),",
+        "  p3: dataPath('plans/x.json', null, homeFromAppHome('/Users/me/.config/herdr-app')),",
         "  c1: noteCandidates('a', JSON.stringify({file: 'w-proj.json'})), c2: noteCandidates('a', null),",
         "  bad: noteCandidates('a', JSON.stringify({file: '../../x.json'})),",
         "  tabs: orderTabs(parseBook(JSON.stringify({tabs: [",
@@ -183,6 +185,7 @@ def test_mod_pure_functions(tmp_path):
     assert got["remote"] == {"machine": "server", "id": "t12"} and got["local"] == {"machine": None, "id": "t65"}
     assert got["home"] == "C:\\Users\\u"
     assert got["p1"] == "C:\\u\\.claude\\notes-data\\sessions\\x.json" and got["p2"] == ".claude/notes-data/_all.json"
+    assert got["macHome"] == "/Users/me" and got["p3"] == "/Users/me/.claude/notes-data/plans/x.json"  # macOS(0.35.0 전엔 '\\' 로 만들어 못 읽음)
     assert got["c1"] == ["w-proj.json"] and got["c2"] == got["bad"] == ["sessions/a.json", "_all.json"]
     assert [t["title"] for t in got["tabs"]["mine"]] == ["new", "old"] and [t["title"] for t in got["tabs"]["others"]] == ["other"]
 
