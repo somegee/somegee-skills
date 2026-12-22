@@ -33,14 +33,14 @@ def test_image_paste_mac_installs_without_build_and_ctrl_shift_v(home):
     code, out = run_as(home, "darwin", "install_image_paste.py")
     assert code == 0 and "바뀜 → 최신" in out, out
     mod = home / "mods" / "image-paste"
-    assert sorted(os.listdir(mod)) == ["main.js", "mod.json"]  # clipimg.cs·exe 없음
+    assert sorted(os.listdir(mod)) == ["main.js", "mod.json", "previous-keys.json"]  # clipimg.cs·exe 없음
     keys = json.loads((home / "keys.json").read_text(encoding="utf-8"))
-    assert keys["terminal"] == {"ctrl-shift-v": "image-paste.paste"}  # macOS 도 Ctrl+Shift+V(사용자 결정 2026-12-21)
+    assert keys["terminal"] == {"ctrl-shift-v": "image-paste.paste", "cmd-v": "image-paste.paste"}
     assert run_as(home, "darwin", "install_image_paste.py", "--status")[0] == 0
     code, out = run_as(home, "darwin", "install_image_paste.py", "--remove")
     assert code == 0, out
     keys = json.loads((home / "keys.json").read_text(encoding="utf-8"))
-    assert "ctrl-shift-v" not in keys["terminal"]  # macOS 앱 기본엔 없는 키라 지움(Windows 는 terminal.paste 로 되돌림)
+    assert keys["terminal"] == {}  # macOS 앱 기본엔 없는 키라 지움(Windows 는 terminal.paste 로 되돌림)
     assert "/tmp/herdr-paste" in out
 
 
@@ -111,3 +111,19 @@ def test_appcheck_finds_missing_exports_and_app_errors():
 def test_status_line_shows_problems():
     st = fl.Status("nav-history", fl.LATEST, problems=("앱 오류: mod nav-history: x",))
     assert st.line().endswith("!! 앱 오류: mod nav-history: x") and st.as_dict()["problems"] == ["앱 오류: mod nav-history: x"]
+
+
+def test_windows_upgrade_and_remove_paste(home):
+    from test_feature_status import preinstall_image_paste
+    preinstall_image_paste(home)
+    path = home / "keys.json"
+    write = lambda term: path.write_text(json.dumps({"terminal": term}), encoding="utf-8")
+    read = lambda: json.loads(path.read_text(encoding="utf-8"))["terminal"]
+    write({"ctrl-v": "terminal.paste_image", "ctrl-shift-v": "image-paste.paste"})
+    script = "install_image_paste.py"
+    assert run_as(home, "win32", script)[0] == 0
+    assert read() == dict.fromkeys(["ctrl-v", "ctrl-shift-v"], "image-paste.paste")
+    assert run_as(home, "win32", script)[0] == 0
+    write({**read(), "ctrl-shift-v": "user.custom"})
+    assert run_as(home, "win32", script, "--remove")[0] == 0
+    assert read() == {"ctrl-v": "terminal.paste_image", "ctrl-shift-v": "user.custom"}

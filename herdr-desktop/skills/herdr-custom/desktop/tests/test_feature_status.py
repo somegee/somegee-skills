@@ -61,10 +61,12 @@ def preinstall_image_paste(home):
     """image-paste 를 '이미 깔린' 상태로 — 빌드(csc)는 이 PC 에서 못 하므로 파일을 미리 놓는다."""
     d = home / "mods" / "image-paste"
     d.mkdir()
-    for name in ("main.js", "mod.json", "clipimg.cs"):
+    for name in ("main.js", "mod.json", "clipimg.cs", "has-image.cs"):
         (d / name).write_bytes((open(os.path.join(ASSETS, "image-paste", name), "rb")).read())
+    (d / "has-image.exe").write_bytes(b"MZ")
     (d / "clipimg.exe").write_bytes(b"MZ")
     keys = json.loads((home / "keys.json").read_text(encoding="utf-8"))
+    keys["terminal"]["ctrl-v"] = "image-paste.paste"
     keys["terminal"]["ctrl-shift-v"] = "image-paste.paste"
     (home / "keys.json").write_text(json.dumps(keys, indent=2), encoding="utf-8")
     layout = json.loads((home / "layouts" / "my-main.json").read_text(encoding="utf-8"))

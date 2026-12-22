@@ -53,8 +53,8 @@ class Feature(NamedTuple):
 FEATURES = [
     Feature("title-sync", "install_title_sync", "/rename 하면 상단 탭 이름이 따라감 (+ 기본 레이아웃을 my-main 으로 복제)",
             "Claude 탭에서 /rename 테스트 → 2초쯤 뒤 상단 탭 이름이 '테스트'"),
-    Feature("image-paste", "install_image_paste", "Ctrl+Shift+V 로 클립보드 그림 붙여넣기",
-            "Win+Shift+S(macOS Cmd+Ctrl+Shift+4) 로 캡처 → Claude 창에서 Ctrl+Shift+V → 그림 한 장(macOS 는 /tmp/herdr-paste/paste-*.png 경로가 붙음)", takes_key=True),
+    Feature("image-paste", "install_image_paste", "Ctrl+V(macOS Cmd+V) 또는 Ctrl+Shift+V 로 클립보드 그림 붙여넣기",
+            "Win+Shift+S(macOS Cmd+Ctrl+Shift+4) 로 캡처 → Claude Code·Codex 창에서 Ctrl+V(macOS Cmd+V) 또는 Ctrl+Shift+V → 그림 한 장(macOS 는 /tmp/herdr-paste/paste-*.png 경로가 붙음)", takes_key=True),
     Feature("my-agents", "install_agents_name_only", "사이드바 세 칸 스위치(공간·상태·최근, Spaces·Agents 를 한 칸으로) + Agents: 세션명만 + 상세 카드 「끝남으로 표시」 + 공간 색 칩·터미널 주소 + 줄에 마우스를 올리면 오른쪽 카드",
             "사이드바 위 공간·상태·최근을 누르면 알약이 미끄러지며 목록이 바뀜 / 최근 칸은 보는 동안 눌러도 순서 그대로, 다른 칸 갔다 오면 갱신 / 전체·이 PC·서버·「일하는 것만」으로 거르기 / 세션 줄에 마우스를 0.5초 → 사이드바 오른쪽에 카드 / Claude 가 일하는 중일 때 상태 칸 세션 줄에 아래 '하는 일' 줄이 없음 / 다른 쉬는 세션의 카드 → 상태 줄 → 「끝남으로 표시」 → 끝남(초록 시간 태그)으로 바뀜 / 줄 왼쪽에 공간 색 칩, 오른쪽에 주소(t7)·지난 시간 / 세션이 적으면 Agents 칸이 줄고 Spaces 가 넓어짐(Agents 머리 시계 아이콘 → 「높이를 내용에 맞춤」으로 끔)"),
     Feature("resume-all", "install_resume_all", "우상단 Resume: 재부팅 뒤 셸만 남은 Claude 세션 골라서 일괄 이어하기",
@@ -93,13 +93,13 @@ GROUPS = [
 SHORT = {
     "my-tabs": "상단 탭 바", "my-spaces": "좌상단 Spaces 펼치기", "my-agents": "사이드바 세 칸 스위치·Agents",
     "title-sync": "/rename → 탭 이름", "resume-all": "Resume 버튼: 세션 이어하기", "claude-notes": "Notes 버튼: 노트 패널", "claude-branch": "Branch 버튼: 세션 갈래", "my-files": "Files: 원격 받기·열기",
-    "image-paste": "Ctrl+Shift+V 그림 붙여넣기", "newtab-key": "Ctrl+N 새 터미널 탭", "nav-history": "마우스 뒤로·앞으로 세션 이동",
+    "image-paste": "Ctrl+V(macOS Cmd+V) 또는 Ctrl+Shift+V 그림 붙여넣기", "newtab-key": "Ctrl+N 새 터미널 탭", "nav-history": "마우스 뒤로·앞으로 세션 이동",
     "app-settings": "어두운 화면·통계 끔",
 }
 # 상태표에 붙이는 한 문장 — 이름만 봐선 뭔지 모르는 사용자용(기능을 더하면 여기에도 넣는다, 테스트가 잡음)
 BLURB = {
     "title-sync": "/rename 하거나 Claude 가 제목을 지으면 상단 탭 이름이 따라 바뀝니다.",
-    "image-paste": "Ctrl+Shift+V 로 클립보드 그림을 Claude 에 붙여넣습니다.",
+    "image-paste": "Ctrl+V(macOS Cmd+V) 또는 Ctrl+Shift+V 로 클립보드 그림을 Claude Code·Codex 에 붙여넣습니다.",
     "my-agents": "사이드바 위 공간·상태·최근 스위치로 Spaces·Agents 를 한 칸에서 바꿔 보고, 세션 이름·공간 색 칩·주소와 마우스를 올리면 뜨는 카드, 상태 줄의 '끝남' 표시를 씁니다.",
     "resume-all": "재부팅 뒤 셸만 남은 Claude 세션들을 우상단 Resume 으로 한 번에 이어합니다.",
     "claude-notes": "우상단 Notes 로 보고 있는 Claude 세션의 notes 를 오른쪽 패널에서 봅니다.",

@@ -28,7 +28,7 @@
 - PowerShell·`.exe`·`C:\\` 경로·`cmd` 는 **플랫폼 분기 안에서만** 쓴다. 판별은 파이썬 `scripts/platforms.py`(`HERDR_CUSTOM_PLATFORM=darwin` 으로 맥이 없는 PC 에서도 시험), mod 쪽은 `window()?.platform`(`"windows"`·`"macos"`).
 - macOS 쪽 도구: `osascript`(저장 창·클립보드), `open`, `ps -eo pid=,ppid=,args=`, `base64 -D`(받기), `/tmp`. 셸 한 줄은 sh 꼴(`cd '<경로>' && …`, 작은따옴표는 `'\''`).
 - 파이썬을 부를 땐 Windows `python`→`py`→`python3`, macOS·Linux `python3`→`python`(macOS 엔 python 이 없고, Windows python3 는 스토어 껍데기일 때가 많다 — 종료 코드 9009). 같이 쓰는 스크립트는 표준 라이브러리만, `-I` 로 돌린다.
-- 단축키는 플랫폼별 표로 둔다(SKILL.md 「지원 플랫폼·키」). macOS 는 Cmd 중심이고, Alt(⌥)+방향키는 macOS 기본 keys.json 의 terminal 묶음(단어 이동)이 global 보다 먼저 먹는다 + 한글 자판에선 Option 이 Alt 로 안 잡힐 수 있다 → macOS 키는 Ctrl+Cmd 조합(사용자 결정 2026-12-21). 키 걸기·확인·`--remove` 는 플랫폼마다(`install_agents_name_only.SWITCH_KEYS_BY_PLATFORM`·`LEGACY_KEYS_BY_PLATFORM`, `install_image_paste.KEYS_BY_PLATFORM`(그림 붙여넣기는 둘 다 Ctrl+Shift+V)), 다른 플랫폼 판이 잘못 건 키는 값이 우리 것일 때만 걷어낸다.
+- 단축키는 플랫폼별 표로 둔다(SKILL.md 「지원 플랫폼·키」). macOS 는 Cmd 중심이고, Alt(⌥)+방향키는 macOS 기본 keys.json 의 terminal 묶음(단어 이동)이 global 보다 먼저 먹는다 + 한글 자판에선 Option 이 Alt 로 안 잡힐 수 있다 → macOS 키는 Ctrl+Cmd 조합(사용자 결정 2026-12-21). 키 걸기·확인·`--remove` 는 플랫폼마다(`install_agents_name_only.SWITCH_KEYS_BY_PLATFORM`·`LEGACY_KEYS_BY_PLATFORM`, `install_image_paste.bindings`(Windows Ctrl+V·macOS Cmd+V, 공통 Ctrl+Shift+V)), 다른 플랫폼 판이 잘못 건 키는 값이 우리 것일 때만 걷어낸다.
 - 플랫폼 전용 기능은 `setup.py` 의 `SUPPORT`·`UNSUPPORTED_WHY` 에 적는다 → 상태표 '이 플랫폼 미지원', 고르기 화면에서 빠지고 `--apply`·`--mine` 이 건너뜀.
 
 **설치 뒤 검증(필수)**: `setup.py --status` 줄 끝 `!!`(appcheck — `herdr-app status` 의 errors 를 기능별로 + 이 PC 앱 선언 파일 `mods/tabs/gpui-kit.d.ts`·`herdr.d.ts` 와 import 대조)가 없어야 끝이다. 파일 비교만으로는 '최신'이어도 화면이 깨질 수 있다.
@@ -119,8 +119,10 @@
 
 ## 그림 붙여넣기 (image-paste)
 
+Windows 로컬 Codex에서는 has-image.exe로 그림 유무만 확인하고 그림이면 terminal.send_key로 Alt+V를 보낸다. 클립보드 원본을 유지한다. 글자와 원격 창은 terminal.paste에 맡긴다.
+
 앱은 Windows 로컬 창에 클립보드 **글자만** 붙인다. mod 가 `clipimg.exe`(설치 때 .NET Framework 4 `csc.exe` 로 빌드, 인터넷 안 씀)로 그림을 `C:\Users\Public\herdr-paste\paste-*.png` 에 저장하고 클립보드를 '복사한 파일'로 바꾼 뒤 `terminal.paste` → 경로가 들어가고 Claude 가 그림으로 읽는다. 원격 창이면 바로 `terminal.paste`(앱이 그림을 그 기기로 복사). Claude 자체 Alt+V 는 PowerShell 을 띄워 느려서 안 쓴다.
-- **macOS(0.35.0)**: 빌드 없음. mod 가 `osascript` 로 `the clipboard as «class PNGf»` 를 `/tmp/herdr-paste/paste-*.png` 에 쓰고 클립보드를 그 **경로 글자**로 바꾼 뒤 `terminal.paste`(그림이 없으면 `NOIMG` → 그냥 글자 붙여넣기). 하루 지난 그림은 `find -mtime +1 -delete`. 키는 Windows 와 같은 `ctrl-shift-v`(terminal 묶음, 사용자 결정 2026-12-21), `--remove` 면 그 키를 지운다(macOS 앱 기본엔 없는 키). 참고: macOS 로컬 창은 앱의 `terminal.paste_image` 가 Ctrl+V 를 터미널로 넘겨 Claude 가 클립보드를 직접 읽기도 한다 — 이 mod 는 경로로 붙여 Codex 등 다른 프로그램에서도 되게 한다.
+- **macOS(0.35.0)**: 빌드 없음. mod 가 `osascript` 로 `the clipboard as «class PNGf»` 를 `/tmp/herdr-paste/paste-*.png` 에 쓰고 클립보드를 그 **경로 글자**로 바꾼 뒤 `terminal.paste`(그림이 없으면 `NOIMG` → 그냥 글자 붙여넣기). 하루 지난 그림은 `find -mtime +1 -delete`. 키는 Cmd+V와 Ctrl+Shift+V. 제거하면 원래 설정을 복원한다. 참고: macOS 로컬 창은 앱의 `terminal.paste_image` 가 Ctrl+V 를 터미널로 넘겨 Claude 가 클립보드를 직접 읽기도 한다 — 이 mod 는 경로로 붙여 Codex 등 다른 프로그램에서도 되게 한다.
 
 ## 탭 x 두 번 눌러 닫기 (my-tabs close-confirm, 0.9.0)
 

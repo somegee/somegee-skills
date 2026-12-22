@@ -1,14 +1,6 @@
-// Ctrl+Shift+V(macOS 도 같은 키) 그림 붙여넣기 — 로컬 창도 되게 (Windows 2026-11-03, macOS 0.35.0)
-// 앱은 Windows 로컬 창에 클립보드 '글자'만 붙인다. 그래서 로컬 창이면 먼저 clipimg.exe 가
-// 클립보드 그림을 PNG로 저장하고 클립보드를 '복사한 파일'로 바꾼다 → 앱의 terminal.paste 가
-// 끌어다 놓은 것처럼 경로를 넣고, Claude 가 그 경로를 그림으로 읽는다.
-// (Claude 자체 Alt+V 는 PowerShell 로 클립보드를 읽어 느려서 안 씀)
-// macOS: osascript 가 클립보드 그림을 /tmp/herdr-paste/paste-*.png 로 저장하고 클립보드를 그 경로 글자로 바꾼다 →
-// terminal.paste 가 경로를 붙이고 Claude 가 그림으로 읽는다(추가 설치 없음 — pngpaste 등 안 씀).
-// 다른 기기 창이면 그대로 terminal.paste (앱이 그림을 그 기기로 복사하고 경로를 붙임).
-// keys.json: "terminal": { "ctrl-shift-v": "image-paste.paste" } (Windows·macOS 같음)
+// Ctrl+V (macOS Cmd+V), Ctrl+Shift+V. Remote transfers use Herdr.
 import { View, div } from "gpui-kit";
-import { focused, spaces, exec, run, appHome, nextCommand, notify, window } from "herdr";
+import { focused, spaces, terminals, exec, run, appHome, nextCommand, notify, window } from "herdr";
 
 const NO_IMAGE = 2;
 const MAC_DIR = "/tmp/herdr-paste"; // 한글·공백 없는 경로(Claude 가 그림 경로로 알아보기 쉽게)
@@ -54,13 +46,6 @@ async function saveMac() {
   if (r.code !== 0) notify({ title: "그림 저장 실패", body: (r.stderr || "").slice(0, 200), level: "warning" });
 }
 
-async function saveWindows() {
-  const r = await exec(`${appHome()}/mods/image-paste/clipimg.exe`, []);
-  if (r.code !== 0 && r.code !== NO_IMAGE) {
-    notify({ title: "그림 저장 실패", body: (r.stderr || "").slice(0, 200), level: "warning" });
-  }
-}
-
 function isLocal(f) {
   const space = spaces().find((s) => s.id === f.space);
   if (space && space.machine) return false;
@@ -69,9 +54,30 @@ function isLocal(f) {
 
 async function paste() {
   const f = focused();
-  if (f && f.terminal && isLocal(f)) {
-    if (window()?.platform === "macos") await saveMac();
-    else await saveWindows();
+  if (!f?.terminal) return;
+  if (!isLocal(f)) return run("terminal.paste");
+
+  if (window()?.platform === "macos") {
+    await saveMac();
+    if (focused()?.terminal === f.terminal) run("terminal.paste");
+    return;
+  }
+
+  const agent = () => {
+    const t = terminals().find((item) => item.address === f.terminal);
+    return t?.report?.app ?? t?.status?.app ?? t?.agent ?? t?.program?.key;
+  };
+  const originalAgent = agent();
+  const codex = originalAgent === "codex";
+  const helper = codex ? "has-image.exe" : "clipimg.exe";
+  const r = await exec(`${appHome()}/mods/image-paste/${helper}`, []);
+  if (focused()?.terminal !== f.terminal || agent() !== originalAgent) return;
+  if (r.code !== 0 && r.code !== NO_IMAGE) {
+    notify({ title: "클립보드 확인 실패", body: (r.stderr || "").slice(0, 200), level: "warning" });
+    return;
+  }
+  if (codex && r.code === 0) {
+    return run("terminal.send_key", { keys: "alt-v", terminal: f.terminal });
   }
   run("terminal.paste");
 }
@@ -86,7 +92,6 @@ export default class ImagePaste extends View {
           await paste();
         } catch (e) {
           notify({ title: "그림 붙여넣기 실패", body: String(e).slice(0, 200), level: "warning" });
-          run("terminal.paste");
         }
       }
     });
