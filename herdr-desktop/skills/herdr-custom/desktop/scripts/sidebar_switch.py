@@ -187,10 +187,14 @@ function loadCard(address, cx) {
   cx.spawn(async (cx) => { if (await cardExtra(address)) cx.notify(); });
 }
 const DONE_PENDING = new Set();
+// 끝남 ↔ 쉬는 중: 끝남이면 「쉬는 중으로 표시」(5초 안 기다림), 쉬는 중이면 「끝남으로 표시」
 function doneButton(t, a) {
+  const toIdle = canMarkIdle(a);
+  const label = toIdle ? "쉬는 중으로 표시" : "끝남으로 표시";
   const address = a.address;
   const busy = DONE_PENDING.has(address);
-  const color = t.is_dark === false ? "#14733f" : "#6bd697";
+  const light = t.is_dark === false;
+  const color = toIdle ? (light ? "#59616e" : "#a9b1bd") : (light ? "#14733f" : "#6bd697");
   return div().id(`mark-done-${address}`).flex_none().h(21).px(7).rounded(5).bg(color + "17")
     .flex().items_center().justify_center().text_color(color).text_size(10.5).font_medium()
     .when(!busy, el => el.cursor_pointer().hover(s => s.bg(color + "30"))
@@ -202,17 +206,17 @@ function doneButton(t, a) {
         cx.notify();
         cx.spawn(async cx => {
           try {
-            const error = await markDone(address);
-            if (error) notify({ title: "끝남으로 표시", body: error, level: "warning" });
+            const error = await (toIdle ? markIdle : markDone)(address);
+            if (error) notify({ title: label, body: error, level: "warning" });
           } catch {
-            notify({ title: "끝남으로 표시", body: "세션 연결을 확인해 주세요.", level: "error" });
+            notify({ title: label, body: "세션 연결을 확인해 주세요.", level: "error" });
           } finally {
             DONE_PENDING.delete(address);
             cx.notify();
           }
         });
       }))
-    .child(busy ? "표시하는 중…" : "끝남으로 표시");
+    .child(busy ? "표시하는 중…" : label);
 }
 function cardRow(t, k, v) {
   return h_flex().gap(8).items_start().child(div().w(CARD_KEY_W).flex_none().text_color(t.dim).child(k))
@@ -236,7 +240,7 @@ function rowCard(t, a, info) {
     .child(cardRow(t, "상태", h_flex().items_center().gap(4)
       .child(div().flex_1().min_w(0).truncate().child((STATUS_KO[a.status] ?? a.status) +
         (info.since > 0 ? " · " + cardAgo(info.now - info.since) : "")))
-      .when(canMarkDone(a), el => el.child(doneButton(t, a)))))
+      .when(canMarkIdle(a) || canMarkDone(a), el => el.child(doneButton(t, a)))))
     .when(Boolean(x.notes), (el) => el.child(cardRow(t, "notes", x.notes.done + "/" + x.notes.total + (x.notes.next ? " · 다음: " + x.notes.next : ""))))
     .when(pct !== null, (el) => el.child(cardRow(t, "컨텍스트", v_flex().gap(3).child(div().text_color(ctxColor).child(pct + "%"))
       .child(div().h(4).w(CARD_BAR_W).rounded(2).bg(t.border).child(div().h(4).w(Math.max(2, (Math.min(100, pct) * CARD_BAR_W) / 100)).rounded(2).bg(ctxColor))))));

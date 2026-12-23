@@ -4,6 +4,9 @@ let A = [], SP = [], T = 1_000_000;
 const CALLS = [];
 const ENGINE = new Map(); // 주소 → hc get 결과
 Date.now = () => T;
+const STORE = {};
+const shared = (k) => STORE[k];
+const release = (address) => { STORE["done.released"] = { ...STORE["done.released"], [address]: T }; };
 const agents = () => A, spaces = () => SP;
 const hc = async (argv) => {
   CALLS.push(argv.join(" "));
@@ -153,4 +156,58 @@ A = [ag("t1", "idle", false), ag("t2", "idle", true, "tb2")]; st();
 A = [ag("t1", "idle", true), ag("t2", "idle", false, "tb2")]; st();
 A = [ag("t1", "idle", true), ag("t2", "idle", false, "tb2")];
 check("쉬던 세션은 그대로(잠깐 본 t2 는 끝남 유지)", st(), "t1:idle t2:done");
+
+// 13) 「쉬는 중으로 표시」: 보고 있는 세션도 바로 쉬는 중, 1초 만에 떠나도 이름표를 안 되돌린다
+wait(6000);
+A = [ag("t1", "idle", true), ag("t2", "working", false, "tb2")]; st(); // 앞 장면의 t2 끝남 기억 비우기
+A = [ag("t1", "done", false), ag("t2", "idle", true, "tb2")]; st();
+A = [ag("t1", "idle", true), ag("t2", "idle", false, "tb2")];
+check("누르기 전엔 끝남", st(), "t1:done t2:idle");
+wait(500); release("t1");
+check("누르면 바로 쉬는 중", st(), "t1:idle t2:idle");
+wait(500); CALLS.length = 0;
+A = [ag("t1", "idle", false), ag("t2", "idle", true, "tb2")];
+check("바로 떠나도 쉬는 중", st(), "t1:idle t2:idle");
+await flush(); await flush();
+check("이름표 안 되돌림", CALLS.length, 0);
+
+// 14) 안 연 끝남 세션을 누른 직후 열어도(앱 반영 전) 다시 붙잡지 않는다
+wait(6000);
+A = [ag("t1", "done", false), ag("t2", "idle", true, "tb2")]; st();
+wait(100); release("t1"); st(); wait(100);
+A = [ag("t1", "idle", true), ag("t2", "idle", false, "tb2")];
+check("누른 직후 열기 → 쉬는 중", st(), "t1:idle t2:idle");
+
+// 15) 그 뒤 새로 끝나면 다시 끝남으로 붙잡는다
+wait(1000);
+A = [ag("t1", "working", true), ag("t2", "idle", false, "tb2")]; st();
+wait(1000);
+A = [ag("t1", "idle", true), ag("t2", "idle", false, "tb2")];
+check("새 턴이 끝나면 다시 끝남", st(), "t1:done t2:idle");
+
+// 16) 숨은 칸: 다른 칸에서 누른 지 오래 지나 다시 그려도 놓는다
+wait(1000); release("t1"); wait(60000);
+check("숨었다 나와도 쉬는 중", st(), "t1:idle t2:idle");
+A = [ag("t1", "idle", false), ag("t2", "working", true, "tb2")]; st();
+wait(1000); release("t2"); wait(60000);
+A = [ag("t1", "idle", false), ag("t2", "idle", true, "tb2")];
+check("숨은 사이 끝나고 누른 세션도 쉬는 중", st(), "t1:idle t2:idle");
+
+// 17) 잠깐 보고 떠나 끝남으로 남은 세션도 누르면 놓는다
+A = [ag("t1", "done", false), ag("t2", "idle", true, "tb2")]; wait(5000); st();
+A = [ag("t1", "idle", true), ag("t2", "idle", false, "tb2")]; st(); wait(1000);
+A = [ag("t1", "idle", false), ag("t2", "idle", true, "tb2")];
+check("잠깐 봄 → 끝남", st(), "t1:done t2:idle");
+wait(100); release("t1");
+check("떠난 뒤 눌러도 쉬는 중", st(), "t1:idle t2:idle");
+
+// 18) 떠난 직후 되돌리는 중에 누르면 이름표를 안 내린다
+wait(6000);
+A = [ag("t1", "done", false), ag("t2", "idle", true, "tb2")]; st();
+A = [ag("t1", "idle", true), ag("t2", "idle", false, "tb2")]; st();
+ENGINE.set("t1", seenIdle(9)); wait(1000); CALLS.length = 0;
+A = [ag("t1", "idle", false), ag("t2", "idle", true, "tb2")]; st();
+release("t1");
+await flush(); await flush();
+check("되돌리는 중 누름 → label 안 함", CALLS.join(" | "), "get t1 --json");
 process.exit(failed ? 1 : 0);

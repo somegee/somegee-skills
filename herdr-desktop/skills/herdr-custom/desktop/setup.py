@@ -56,7 +56,7 @@ FEATURES = [
     Feature("image-paste", "install_image_paste", "Ctrl+V(macOS Cmd+V) 또는 Ctrl+Shift+V 로 클립보드 그림 붙여넣기",
             "Win+Shift+S(macOS Cmd+Ctrl+Shift+4) 로 캡처 → Claude Code·Codex 창에서 Ctrl+V(macOS Cmd+V) 또는 Ctrl+Shift+V → 그림 한 장(macOS 는 /tmp/herdr-paste/paste-*.png 경로가 붙음)", takes_key=True),
     Feature("my-agents", "install_agents_name_only", "사이드바 세 칸 스위치(공간·상태·최근, Spaces·Agents 를 한 칸으로) + Agents: 세션명만 + 상세 카드 「끝남으로 표시」 + 공간 색 칩·터미널 주소 + 줄에 마우스를 올리면 오른쪽 카드",
-            "사이드바 위 공간·상태·최근을 누르면 알약이 미끄러지며 목록이 바뀜 / 최근 칸은 보는 동안 눌러도 순서 그대로, 다른 칸 갔다 오면 갱신 / 전체·이 PC·서버·「일하는 것만」으로 거르기 / 세션 줄에 마우스를 0.5초 → 사이드바 오른쪽에 카드 / Claude 가 일하는 중일 때 상태 칸 세션 줄에 아래 '하는 일' 줄이 없음 / 다른 쉬는 세션의 카드 → 상태 줄 → 「끝남으로 표시」 → 끝남(초록 시간 태그)으로 바뀜 / 줄 왼쪽에 공간 색 칩, 오른쪽에 주소(t7)·지난 시간 / 세션이 적으면 Agents 칸이 줄고 Spaces 가 넓어짐(Agents 머리 시계 아이콘 → 「높이를 내용에 맞춤」으로 끔)"),
+            "사이드바 위 공간·상태·최근을 누르면 알약이 미끄러지며 목록이 바뀜 / 최근 칸은 보는 동안 눌러도 순서 그대로, 다른 칸 갔다 오면 갱신 / 전체·이 PC·서버·「일하는 것만」으로 거르기 / 세션 줄에 마우스를 0.5초 → 사이드바 오른쪽에 카드 / Claude 가 일하는 중일 때 상태 칸 세션 줄에 아래 '하는 일' 줄이 없음 / 다른 쉬는 세션의 카드 → 상태 줄 → 「끝남으로 표시」 → 끝남(초록 시간 태그)으로 바뀜 / 끝남 세션(보고 있는 세션도)의 카드 → 「쉬는 중으로 표시」 → 5초를 안 기다려도 바로 회색 / 줄 왼쪽에 공간 색 칩, 오른쪽에 주소(t7)·지난 시간 / 세션이 적으면 Agents 칸이 줄고 Spaces 가 넓어짐(Agents 머리 시계 아이콘 → 「높이를 내용에 맞춤」으로 끔)"),
     Feature("resume-all", "install_resume_all", "우상단 Resume: 재부팅 뒤 셸만 남은 Claude 세션 골라서 일괄 이어하기",
             "hc server stop → hc server start(herdr 밖 PowerShell 에서) → 우상단 Resume N → 팝업에서 이어하기 → 각 탭에 claude 가 이전 대화로 열림"),
     Feature("claude-notes", "install_claude_notes", "우상단 Notes: 보고 있는 Claude 세션의 notes 를 오른쪽 패널에서 보기(notes 플러그인 0.22.0+ 는 herdr 안에서 TUI 옆 창을 숨김)",
