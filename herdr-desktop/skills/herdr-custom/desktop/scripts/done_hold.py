@@ -90,23 +90,35 @@ function holdDone(list) {
   if (DONE_HOLD.held) shown.add(DONE_HOLD.held);
   return shown;
 }
-function shownAgents() {
+// Codex 질문은 엔진이 working인 동안에도 제목에 표시된다. 매번 현재 제목만 본다.
+function actionRequired(a) {
+  return (a.app ?? a.program?.key) === "codex" && /^\[ . \] Action Required(?: \| |$)/u.test(a.title ?? "");
+}
+function displayAgents() {
   const raw = agents();
+  return raw.map((a) => actionRequired(a) ? { ...a, status: "blocked" } : a);
+}
+function shownAgents() {
+  const raw = displayAgents();
   const hold = holdDone(raw);
   return hold.size ? raw.map((a) => (hold.has(a.address) && a.status === "idle" ? { ...a, status: "done" } : a)) : raw;
 }
 function shownSpaces() {
   const raw = spaces();
-  const list = agents();
+  const list = displayAgents();
   const hold = holdDone(list);
-  if (!hold.size) return raw;
-  const marked = list.filter((a) => hold.has(a.address));
-  const up = (s) => ((HOLD_RANK[s] ?? 0) < HOLD_RANK.done ? "done" : s);
-  return raw.map((s) => (!marked.some((a) => a.space === s.id) ? s : {
-    ...s,
-    status: up(s.status),
-    tabs: (s.tabs ?? []).map((tab) => (marked.some((a) => a.space === s.id && a.tab === tab.id) ? { ...tab, status: up(tab.status) } : tab)),
-  }));
+  const marked = list.filter((a) => hold.has(a.address) || actionRequired(a));
+  if (!marked.length) return raw;
+  const up = (status, rows) => rows.reduce((best, a) => {
+    const next = a.status === "blocked" ? "blocked" : "done";
+    return (HOLD_RANK[best] ?? 0) < HOLD_RANK[next] ? next : best;
+  }, status);
+  return raw.map((s) => {
+    const rows = marked.filter((a) => a.space === s.id);
+    if (!rows.length) return s;
+    return { ...s, status: up(s.status, rows), tabs: (s.tabs ?? []).map((tab) =>
+      ({ ...tab, status: up(tab.status, rows.filter((a) => a.tab === tab.id)) })) };
+  });
 }
 '''
 
