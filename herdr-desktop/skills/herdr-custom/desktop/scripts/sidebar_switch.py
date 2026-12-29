@@ -283,7 +283,6 @@ SWITCH_FILTER_JS = r'''    const sw = switchOn();
 
 AGENTS_PATCHES = [
     (AGENTS_ORDER_OLD, AGENTS_ORDER_NEW),
-    ("const when = this.since(a);", "const when = Math.max(this.since(a), Number(a.since) || 0);"),
     ("t[g.status] ?? t.dim", "g.status ? sessionTime(t, g.status, 0, 0).color : t.dim"),
     # [mac] macOS 0.1.21 agents 판엔 leadPanes·labels 가 없고 lead(tab)·title(tab, l) 로 이름을 짓는다 →
     # 그 return 문장을 감싼다. 두 번째 항목의 mac 쪽은 첫 항목이 남긴 표시를 그대로 두는 것(이미 감쌌음)

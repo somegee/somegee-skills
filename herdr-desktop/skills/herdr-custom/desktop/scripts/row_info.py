@@ -212,8 +212,7 @@ SORT_OPEN = 'openOverlay({ mod: "agents", kind: "popup", width: 200, height: %d,
 SORT_MENU_H = (140, 185)  # 원래 높이 → 한 줄(구분선 + 31px) 더한 높이
 
 # track(): 상태가 바뀐 시각은 앱이 주는 a.since 를 먼저 쓴다. 늦게 발견했다고 now 를 적으면
-# 「상태」 화면으로 돌아온 순간 오래전에 바뀐 세션까지 <1m 로 보인다. 같은 상태로 보여도 앱 시각이 더 늦으면
-# (안 보는 사이 일하고 다시 쉼 — 끝남·쉬는 중은 한 상태로 친다) 그 시각으로 고친다. 앞날 시각은 기기 시계 차이라 안 믿는다.
+# 「상태」 화면으로 돌아온 순간 오래전에 바뀐 세션까지 <1m 로 보인다. 같은 턴의 완료 시각은 고정한다.
 TRACK_OLD = ("      if (this.changed[a.address]?.s === s) continue;" + NL
              + "      this.changed[a.address] = { s, at: now };" + NL)
 TRACK_NEW = NL.join([
@@ -221,8 +220,15 @@ TRACK_NEW = NL.join([
     "      const appAt = Number(a.since) || 0;",
     "      const known = appAt > 0 && appAt <= now;",
     "      const old = this.changed[a.address];",
-    "      if (old?.s === s && !(known && appAt > old.at)) continue;",
-    "      this.changed[a.address] = { s, at: known ? appAt : now };",
+    '      const turn = s === "idle" ? turns.get(a.address) : 0;',
+    '      const completed = s === "idle" && (turn > 0 || a.status === "done" || old?.completed);',
+    "      const sameCompletion = completed && old?.completed && (!turn || turn === old.turn);",
+    "      if (sameCompletion && !(old.estimated && known)) continue;",
+    "      if (!completed && old?.s === s && !(known && appAt > old.at)) continue;",
+    "      const at = known ? appAt : now;",
+    "      this.changed[a.address] = completed",
+    "        ? { s, at, completed: true, turn: turn || old?.turn || 0, estimated: !known }",
+    "        : { s, at };",
     "",
 ])
 
@@ -245,8 +251,11 @@ AGENTS_PATCHES = [
      + "    this.shrinkTicks = 0; // 줄어든 높이가 이어진 박자 수" + NL
      + "    cx.timer.every(FIT_TICK_MS, () => this.fitTick());" + NL
      + "    cx.timer.every(SINCE_TICK_MS, () => this.sinceTick());" + NL),
-    ("    this.track(list, now);" + NL, "    this.track(list, now);" + NL + "    this.shareSince(list);" + NL),
+    ("    this.track(list, now);" + NL, "    this.track(list, now, all);" + NL + "    this.shareSince(list);" + NL),
     ("  since(a) {" + NL + "    return this.changed[a.address]?.at ?? 0;" + NL + "  }" + NL, METHODS_JS),
+    ("  track(list, now) {" + NL,
+     "  track(list, now, all = terminals()) {" + NL
+     + "    const turns = new Map(all.map(t => [t.address, Number(t.turn)]));" + NL),
     (TRACK_OLD, TRACK_NEW),
     ("    const rows = collapsed" + NL + "      ? list.flatMap(withKids)" + NL
      + "      : groups.flatMap((g) => [header(g), ...(this.folded.has(g.id) ? [] : g.members.flatMap(withKids))]);" + NL,
@@ -262,7 +271,7 @@ AGENTS_PATCHES = [
     (SORT_OPEN % SORT_MENU_H[0], SORT_OPEN % SORT_MENU_H[1]),
 ]
 
-NEEDED = ("agents", "shared", "setShared", "run", "layout", "settings", "closeOverlay", "props")
+NEEDED = ("agents", "terminals", "shared", "setShared", "run", "layout", "settings", "closeOverlay", "props")
 
 
 def apply_agents(src: str, label: str) -> str:

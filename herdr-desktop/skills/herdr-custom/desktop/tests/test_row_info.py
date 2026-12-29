@@ -110,7 +110,7 @@ def test_apply_agents_adds_every_piece():
     out = row_info.apply_agents(SRC, "agents")
     assert out.count(row_info.MARK) == 4  # 도우미 머리말 + shareSince·sinceTick·track 주석
     assert "cx.timer.every(SINCE_TICK_MS, () => this.sinceTick());" in out  # 안 보이는 칸에서도 기록
-    assert "this.changed[a.address] = { s, at: known ? appAt : now };" in out
+    assert "const at = known ? appAt : now;" in out
     assert "{ s, at: now }" not in out
     assert "const pic = mixed ? icon(a.program, 16, t.foreground) : spaceChip(t, a);" in out
     assert "function sessionTags(" in out
@@ -342,7 +342,7 @@ def test_fit_tick_waits_grows_at_once_and_shrinks_late():
 def test_track_prefers_app_since_and_timer_shares_while_hidden():
     """늦게 발견한 변화도 앱 시각(a.since)으로, 같은 상태라도 앱 시각이 더 늦으면 고친다. sinceTick 은 render 없이 내놓는다."""
     out = row_info.apply_agents(SRC, "agents")
-    track = re.search(r"  track\(list, now\) \{\n.*?\n  \}\n", out, re.S).group(0)
+    track = re.search(r"  track\(list, now, all = terminals\(\)\) \{\n.*?\n  \}\n", out, re.S).group(0)
     tick = re.search(r"  sinceTick\(\) \{\n.*?\n  \}\n", out, re.S).group(0)
     share = re.search(r"  shareSince\(list\) \{\n.*?\n  \}\n", out, re.S).group(0)
     since = re.search(r"  since\(a\) \{\n.*?\n  \}\n", out, re.S).group(0)
@@ -352,6 +352,8 @@ def test_track_prefers_app_since_and_timer_shares_while_hidden():
         "const setShared = (k, v) => { store[k] = v; };",
         "let live = [];",
         "const agents = () => live;",
+        "let turn = 3;",
+        "const terminals = () => [{address:'w', turn}];",
         "class Fake {",
         "  constructor() { this.changed = { old: { s: 'idle', at: 1000 } }; this.sinceJson = null; }",
         track, since, share, tick,
@@ -371,9 +373,16 @@ def test_track_prefers_app_since_and_timer_shares_while_hidden():
         # 타이머: render 없이 기록해 내놓는다
         "live = [{ address: 'x', status: 'working', since: 7_000_000 }];",
         "f.sinceTick(); log.push(store[SINCE_KEY]);",
+        "const finish = (status, since) => { f.track([{address:'w', status, since}], now); log.push(f.changed.w.at); };",
+        "finish('done', 9_000_000); finish('idle', 9_100_000); finish('done', 9_200_000);",
+        "turn++; finish('done', 9_300_000);",
+        "turn = undefined; finish('done', 9_400_000);",
+        "finish('working', 9_500_000); finish('done', 9_600_000);",
+        "turn = 5; finish('done', null); finish('done', 9_800_000); finish('done', 9_900_000);",
         "console.log(JSON.stringify(log));",
     ]))
-    old, w, n, fut, done_at, after_look, shared = json.loads(got)
+    old, w, n, fut, done_at, after_look, shared, *times = json.loads(got)
+    assert times == [6_000_000] * 3 + [9_300_000] * 2 + [9_500_000, 9_600_000, 10_000_000, 9_800_000, 9_800_000]
     assert old == {"s": "idle", "at": 9_000_000}
     assert w == {"s": "working", "at": 5_000_000}
     assert n == {"s": "idle", "at": 10_000_000}

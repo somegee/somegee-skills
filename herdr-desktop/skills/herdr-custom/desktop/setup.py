@@ -93,7 +93,7 @@ GROUPS = [
 SHORT = {
     "my-tabs": "상단 탭 바", "my-spaces": "좌상단 Spaces 펼치기", "my-agents": "사이드바 세 칸 스위치·Agents",
     "title-sync": "/rename → 탭 이름", "resume-all": "Resume 버튼: 세션 이어하기", "claude-notes": "Notes 버튼: 노트 패널", "claude-branch": "Branch 버튼: 세션 갈래", "my-files": "Files: 원격 받기·열기",
-    "image-paste": "Ctrl+V(macOS Cmd+V) 또는 Ctrl+Shift+V 그림 붙여넣기", "newtab-key": "Ctrl+N 새 터미널 탭", "nav-history": "마우스 뒤로·앞으로 세션 이동",
+    "image-paste": "Ctrl+V(macOS Cmd+V)·Ctrl+Shift+V 그림 붙여넣기", "newtab-key": "Ctrl+N 새 터미널 탭", "nav-history": "마우스 뒤로·앞으로 세션 이동",
     "app-settings": "어두운 화면·통계 끔",
 }
 # 상태표에 붙이는 한 문장 — 이름만 봐선 뭔지 모르는 사용자용(기능을 더하면 여기에도 넣는다, 테스트가 잡음)

@@ -119,11 +119,12 @@ def test_since_of_uses_later_of_shared_and_app_since():
         "  on.sinceOf({ address: 'fresh', since: null }),",  # 앱이 모름 → 공유값
         "  on.sinceOf({ address: 'none', since: null }),",   # 둘 다 모름 → 0
         "  off.sinceOf({ address: 'fresh', since: 5000 }),", # my-agents 가 레이아웃에 없음 → 앱 값만
+        "  on.sinceOf({ address: 't5v', status: 'done', since: 5000 }),",
         "]));",
     ])
     r = subprocess.run([NODE, "--input-type=module", "-e", script], capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stderr
-    assert json.loads(r.stdout) == [5000, 9000, 9000, 0, 5000]
+    assert json.loads(r.stdout) == [5000, 9000, 9000, 0, 5000, 1000]
 
 @pytest.mark.skipif(not NODE, reason="node missing")
 def test_codex_context_card(tmp_path):
