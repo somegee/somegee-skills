@@ -2,14 +2,17 @@
 //!
 //! dictation --model ko.tzf --vad silero_vad.onnx --ctl <파일> --state <파일> [--wav <16bit wav>]
 //! - ctl: herdr mod 가 쓴다. "run"(1초마다 다시 써서 살아 있음을 알림) · "stop"(멈추고 글로) · "cancel"(버림)
+//!   "stop" 다음 줄에 터미널 주소(t7 · 기기/t7)가 있으면 글을 그 터미널에 바로 넣는다(클립보드를 안 거침, Enter 없음)
 //! - state: 이 프로그램이 쓴다. 듣는 동안의 임시 글과 소리 크기. 끝나면 두 파일 모두 지운다
 //! - 마지막 결과는 표준 출력에 JSON 한 줄: {"text"} · {"cancelled":true} · {"error"}
+//!   터미널에 넣었으면 text 옆에 "typed": true, 못 넣었으면 "untyped": 까닭, 보낸 뒤 확인을 못 했으면 "unsure": 까닭
 //!   사람이 멈춘 것이 아니면(마이크 끊김·5분 지남) text 옆에 "unasked": 까닭
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 
 mod engine;
 mod mic;
 mod resample;
+mod typing;
 
 use std::collections::{HashMap, VecDeque};
 use std::fs;
@@ -20,6 +23,7 @@ use std::time::{Duration, Instant, SystemTime};
 use engine::{Shared, lock};
 use resample::{Resampler, TARGET_RATE};
 use serde_json::{Value, json};
+use typing::Typed;
 
 const TICK: Duration = Duration::from_millis(50);
 /// 잊고 켜 둬도 여기서 멈추고 글로 바꾼다 (mod 의 exec 제한 10분보다 짧게)
@@ -32,7 +36,8 @@ const SILENT_AFTER: Duration = Duration::from_secs(2);
 
 enum Ctl {
     Run,
-    Stop,
+    /// 글을 넣을 터미널 주소. 없으면 글만 돌려준다
+    Stop(Option<String>),
     Cancel,
 }
 
@@ -105,6 +110,7 @@ fn record(
     let mut has_sound = false;
     let mut mic_problem = None;
     let mut is_timeout = false;
+    let mut target = None;
     while !worker.is_finished() {
         let (chunk, problem) = source.read();
         has_sound |= chunk.iter().any(|v| v.abs() > SILENT_PEAK);
@@ -126,7 +132,10 @@ fn record(
         }
         match ctl.read() {
             Ctl::Cancel => return Ok(json!({ "cancelled": true })),
-            Ctl::Stop => break,
+            Ctl::Stop(terminal) => {
+                target = terminal;
+                break;
+            }
             Ctl::Run if began.elapsed() < MAX_LISTEN => std::thread::sleep(TICK),
             Ctl::Run => {
                 is_timeout = true;
@@ -152,7 +161,19 @@ fn record(
         Some(e) if text.is_empty() => Err(e),
         Some(e) => Ok(json!({ "text": text, "unasked": e })),
         None if is_timeout => Ok(json!({ "text": text, "unasked": "5분이 지나 듣기를 멈췄습니다" })),
-        None => Ok(json!({ "text": text })),
+        None => Ok(hand_over(text, target, ctl.path)),
+    }
+}
+
+fn hand_over(text: String, target: Option<String>, ctl: &Path) -> Value {
+    let Some(terminal) = target.filter(|_| !text.is_empty()) else { return json!({ "text": text }) };
+    let ctl = ctl.to_path_buf();
+    let is_cancelled = move || fs::read_to_string(&ctl).is_ok_and(|signal| signal.trim() == "cancel");
+    match typing::type_into(&terminal, &text, is_cancelled) {
+        Typed::Done => json!({ "text": text, "typed": true }),
+        Typed::Cancelled => json!({ "cancelled": true }),
+        Typed::Failed(e) => json!({ "text": text, "untyped": e }),
+        Typed::Unsure(e) => json!({ "text": text, "unsure": e }),
     }
 }
 
@@ -185,8 +206,10 @@ impl<'a> CtlFile<'a> {
             self.written = written;
             self.changed = Instant::now();
         }
-        match fs::read_to_string(self.path).unwrap_or_default().trim() {
-            "stop" => Ctl::Stop,
+        let signal = fs::read_to_string(self.path).unwrap_or_default();
+        let mut lines = signal.lines().map(str::trim);
+        match lines.next().unwrap_or_default() {
+            "stop" => Ctl::Stop(lines.next().filter(|t| !t.is_empty()).map(str::to_string)),
             "cancel" => Ctl::Cancel,
             _ if self.changed.elapsed() > self.lost_after => Ctl::Cancel,
             _ => Ctl::Run,
@@ -231,9 +254,9 @@ mod tests {
         let path = std::env::temp_dir().join(format!("dictation-ctl-{}", std::process::id()));
         let mut ctl = CtlFile::new(&path, LOST_AFTER);
         assert!(matches!(ctl.read(), Ctl::Run));
-        for (text, ok) in [("run", "r"), ("", "r"), ("stop", "s"), ("cancel", "c")] {
+        for (text, ok) in [("run", "r"), ("", "r"), ("stop", "s"), ("stop\nbox/t7", "t"), ("cancel", "c")] {
             fs::write(&path, text).unwrap();
-            let got = match ctl.read() { Ctl::Run => "r", Ctl::Stop => "s", Ctl::Cancel => "c" };
+            let got = match ctl.read() { Ctl::Run => "r", Ctl::Stop(None) => "s", Ctl::Stop(Some(t)) => { assert_eq!(t, "box/t7"); "t" }, Ctl::Cancel => "c" };
             assert_eq!(got, ok);
         }
         fs::remove_file(&path).unwrap();
