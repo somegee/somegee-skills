@@ -1,0 +1,16 @@
+{
+  "place": "none",
+  "title": "Voice",
+  "palette": [
+    {
+      "title": "말로 쓰기: 켜기 / 멈추기",
+      "command": "dictation.toggle",
+      "words": "voice dictation mic 음성 받아쓰기"
+    },
+    {
+      "title": "말로 쓰기: 단축키 바꾸기",
+      "command": "dictation.setkey",
+      "words": "voice dictation shortcut key 음성 단축키"
+    }
+  ]
+}

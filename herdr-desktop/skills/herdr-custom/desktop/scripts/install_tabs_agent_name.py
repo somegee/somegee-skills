@@ -9,7 +9,7 @@
   python install_tabs_agent_name.py --remove   # 기본 tabs 로 되돌림 (my-tabs 폴더는 남김)
 설치할 때마다 원본 mods/tabs/main.js 에서 다시 고쳐 덮어쓴다(patchlib).
 resume-all(install_resume_all.py 가 깖)이 있으면 우상단 Files 왼쪽에 Resume 버튼을 넣는다 — 없는데 가리키면 버튼이 아무것도 안 하므로 있을 때만.
-claude-notes·claude-branch 도 같은 식으로 Notes·Branch 버튼(그 mod 가 있을 때만).
+claude-notes·claude-branch·dictation 도 같은 식으로 Notes·Branch·Voice 버튼(그 mod 가 있을 때만).
 nav-history 가 있으면 ← → 와 창 버튼은 맨 위 띠(top-bar)가 그리므로 탭 줄의 창 버튼을 끈다.
 """
 import os
@@ -136,6 +136,13 @@ BRANCH_PATCHES = [
 ]
 
 
+VOICE_MOD = "dictation"
+# 우상단 Voice 버튼 → 말로 쓰기 켜기·멈추기. 듣는 동안은 이름을 펴고 강조한다(mod 가 shared 에 적어 둠).
+# 묶음(button-bar) 안에만 넣는다 — 덧붙인 버튼(addons) 다음, Notes 왼쪽.
+VOICE_ITEM = ('{ id: "voice", label: "Voice", icon: "mods/%s/mic.svg", keep: Boolean(shared("%s.on")), accent: Boolean(shared("%s.on")), '
+              'onClick: () => run("%s.toggle") }' % ((VOICE_MOD,) * 4))
+
+
 NAV_MOD = "nav-history"
 # nav-history 를 깔면 ← → 와 창 버튼은 레이아웃 맨 위 띠(mods/top-bar, install_nav_history.py 가 넣음)가 그린다.
 # 띠가 시스템 제목 표시줄을 끄므로(titlebar none) 탭 줄도 창 버튼을 그리려 한다 → 두 벌이 안 되게 탭 줄 것은 끈다.
@@ -230,7 +237,7 @@ BAR_RENDER = r'''    // [herdr-custom button-bar] items: { id, label, icon?, pan
     };'''
 
 
-def button_bar_patches(resume: bool, notes: bool, branch: bool) -> list:
+def button_bar_patches(resume: bool, notes: bool, branch: bool, voice: bool = False) -> list:
     items = []
     if resume:
         items.append('resumeCount ? { id: "resume", label: `Resume ${resumeCount}`, icon: "mods/%s/resume.svg", keep: true, accent: true, '
@@ -241,6 +248,8 @@ def button_bar_patches(resume: bool, notes: bool, branch: bool) -> list:
         items.append('{ id: "branch", label: "Branch", icon: "mods/%s/branch.svg", onClick: () => openOverlay({ mod: "%s", kind: "dialog", width: 460, height: 150 }) }'
                      % (BRANCH_MOD, BRANCH_MOD))
     items.append(BAR_ADDONS)
+    if voice:
+        items.append(VOICE_ITEM)
     if notes:
         items.append('{ id: "notes", label: "Notes", icon: "mods/%s/notes.svg", panel: "%s" }' % (NOTES_MOD, NOTES_MOD))
     items.append('enabled.includes("files") && { id: "files", label: "Files", icon: "mods/files/file.svg", panel: "files" }')
@@ -256,6 +265,10 @@ def button_bar_patches(resume: bool, notes: bool, branch: bool) -> list:
         out.append((BRANCH_BUTTON, ""))
     out.append((FILES_BUTTON + NL + CHANGES_BUTTON, bar))
     return out
+
+def has_voice() -> bool:
+    return os.path.exists(mod_js(VOICE_MOD))
+
 
 def has_nav() -> bool:
     return os.path.exists(mod_js(NAV_MOD))
@@ -277,21 +290,23 @@ def has_resume() -> bool:
 def patches() -> list:
     return (PATCHES + (RESUME_PATCHES if has_resume() else [])
             + (NOTES_PATCHES if has_notes() else []) + (BRANCH_PATCHES if has_branch() else [])
-            + (NAV_PATCHES if has_nav() else []) + button_bar_patches(has_resume(), has_notes(), has_branch()))
+            + (NAV_PATCHES if has_nav() else []) + button_bar_patches(has_resume(), has_notes(), has_branch(), has_voice()))
 
 
 def patched(src: str) -> str:
     src = ensure_imports(apply_patches(src, patches(), BASE), ("panes",))  # [mac] 대안이 panes() 를 쓴다
     if has_resume():
         src = ensure_imports(src, ("terminals",))
+    if has_voice():
+        src = ensure_imports(src, ("shared",))
     return DISPLAY_NAME_JS + done_hold.apply(src, BASE)
 
 
 def wiring() -> str:
     extra = addons.summary(CLONE)
-    return "Resume 버튼 %s / Notes 버튼 %s / Branch 버튼 %s / ← → 아이콘 %s%s" % (
+    return "Resume 버튼 %s / Notes 버튼 %s / Branch 버튼 %s / Voice 버튼 %s / ← → 아이콘 %s%s" % (
         "있음" if has_resume() else "없음(resume-all 미설치)", "있음" if has_notes() else "없음(claude-notes 미설치)",
-        "있음" if has_branch() else "없음(claude-branch 미설치)", "맨 위 띠로" if has_nav() else "없음(nav-history 미설치)", " / " + extra if extra else "")
+        "있음" if has_branch() else "없음(claude-branch 미설치)", "있음" if has_voice() else "없음(dictation 미설치)", "맨 위 띠로" if has_nav() else "없음(nav-history 미설치)", " / " + extra if extra else "")
 
 
 register(BASE, CLONE, patched)
@@ -306,7 +321,7 @@ def plan() -> Plan:
 
 
 def refresh() -> None:
-    """resume-all·claude-notes·claude-branch 를 만들거나 지운 뒤 부른다 — my-tabs 가 이미 있으면 버튼만 다시 맞춘다(레이아웃은 안 건드림)."""
+    """resume-all·claude-notes·claude-branch·dictation 을 만들거나 지운 뒤 부른다 — my-tabs 가 이미 있으면 버튼만 다시 맞춘다(레이아웃은 안 건드림)."""
     if not os.path.exists(mod_js(CLONE)):
         return
     st = evaluate(safe_plan(FEATURE, plan))

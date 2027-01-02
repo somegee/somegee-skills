@@ -55,7 +55,8 @@ def test_newtab_key_unsupported_on_mac_and_left_out_of_choices(home):
     data = json.loads(out[out.index("{"):])
     names = [f["name"] for g in data["groups"] for f in g["features"]]
     assert data["platform"] == "macos" and "newtab-key" not in names
-    assert [u["name"] for u in data["unsupported"]] == ["newtab-key"] and "Cmd+T" in data["unsupported"][0]["why"]
+    why = {u["name"]: u["why"] for u in data["unsupported"]}
+    assert sorted(why) == ["dictation", "newtab-key"] and "Cmd+T" in why["newtab-key"]
     assert all(f["platforms"] for g in data["groups"] for f in g["features"])
     _code, table = run_as(home, "darwin", "setup.py")
     assert "newtab-key   이 플랫폼 미지원" in table

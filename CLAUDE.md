@@ -107,6 +107,7 @@ _swarm_py="$(ls ~/.claude/plugins/cache/*/terminal-swarm/*/skills/terminal-swarm
 - **Windows·macOS 둘 다 지원한다(0.35.0~).** 데스크톱 패치·mod·키를 고칠 땐 `desktop/DEV.md` 「플랫폼·앱 판 차이」를 먼저 읽고, `tests/test_platform_mods.py` 를 두 플랫폼 기본 mod 원본(`tests/fixtures/`, 저장소 밖)으로 돌린다. PowerShell·`.exe`·`C:\\` 는 플랫폼 분기 안에서만, 선택적 앱 API(`checking`·`ScrollHandle`)는 이름 import 금지.
 - 공개 저장소다: 집 PC IP·사용자명·개인 서비스(웹 관제 화면) 코드 경로를 넣지 않는다. 그런 건 비공개 메모리에 둔다.
 - 서버 서비스는 플러그인 캐시 경로를 직접 가리키지 않는다(버전마다 바뀜) → `~/.local/share/herdr-title-sync/`로 복사해 돌린다.
+- 말로 쓰기 프로그램(`desktop/native/dictation/src`)을 고치면 `python build.py` 로 다시 빌드해 exe 를 같이 커밋한다(직접 `cargo build` 한 exe 는 사용자 폴더 경로가 남아 넣지 않는다 — 테스트가 잡음).
 - `*.bat`은 CRLF(`.gitattributes`). 키·화면 동작은 SSH로 시험할 수 없다 — 사람이 그 PC에서 눌러 본다.
 
 ## Hook 설정 규칙 (terminal-swarm)

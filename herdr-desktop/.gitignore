@@ -1,6 +1,9 @@
 __pycache__/
 .pytest_cache/
 *.exe
+# 말로 쓰기 프로그램은 까는 PC 에 Rust 가 없어도 되게 같이 둔다(native/dictation/build.py 로 만든 것만)
+!skills/herdr-custom/desktop/assets/dictation/*.exe
+target/
 # gpui-shell 이 mod 폴더에 만드는 편집기용 파일
 gpui-kit.d.ts
 jsconfig.json

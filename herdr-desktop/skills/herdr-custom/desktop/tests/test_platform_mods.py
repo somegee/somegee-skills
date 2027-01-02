@@ -36,7 +36,7 @@ sys.path.insert(0, HERE)
 import appcheck  # noqa: E402
 
 BASES = ("agents", "spaces", "files", "tabs")
-OPTIONAL_MODS = ("resume-all", "claude-notes", "claude-branch", "nav-history")  # 있으면 my-tabs 에 버튼·패치가 더 걸림
+OPTIONAL_MODS = ("resume-all", "claude-notes", "claude-branch", "dictation", "nav-history")  # 있으면 my-tabs 에 버튼·패치가 더 걸림
 JSCONFIG = {"compilerOptions": {"target": "ES2022", "module": "ES2022", "moduleResolution": "bundler", "lib": ["ES2022"],
                                 "allowJs": True, "checkJs": True, "strict": False, "noEmit": True, "skipLibCheck": True}}
 FAIL_CODES = ("TS2304", "TS2552", "TS2305", "TS2724", "TS2307")

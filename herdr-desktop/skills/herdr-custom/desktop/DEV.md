@@ -168,6 +168,14 @@ Windows 로컬 Codex에서는 has-image.exe로 그림 유무만 확인하고 그
 - 새 탭: `run("tab.new", {space, folder, argv, focus: true})`. `focus: true` 면 **지금 탭 바로 오른쪽**에 생긴다(2026-11-30 `herdr-app do` 로 확인 — `focus: false` 는 맨 끝). argv 는 앱이 대화형 셸로 감싸 돌리므로(`powershell -NoExit -Command "& 'claude' …"`) claude 를 끝내도 셸이 남는다. 새 claude 가 시작하면 세션 이름표 훅이 새 id 를 단다.
 - **원격 기기 탭(0.20.3~):** 막았던 것을 풀었다. 공간·탭 id 는 `<기기>/` 가 붙고 공간은 그 기기 core 문서에 있어(`SpaceInfo.machine`, 새 터미널은 그 기기에서 시작) 지금 공간에 `tab.new` 하면 그 기기에서 돈다 — 그래서 서버 웹 관제 화면에도 같은 탭이 보인다. 이름표는 `terminals()` 에 없으면 `hc get` 의 `labels`, 폴더는 그 기기 경로 그대로. foreground 가 셸이면 그 기기에서 `exec("ps", ["-eo", "pid=,ppid=,args="], {on})` → `psToProcs` → `findClaudeArgv`(Windows 기기면 ps 가 없어 실패 → '돌고 있지 않음'). Linux 서버는 셸에 `ccd` 를 쳐서 켠 탭도 foreground 가 claude 로 잡힌다(2026-12-09 `hc get homeserver/t70`).
 
+## 말로 쓰기 (dictation, 0.38.0)
+
+- 구성: mod `assets/dictation/` + Windows 프로그램 둘(원본 `native/dictation/`, 빌드 `build.py`). mod 칸이 둘이다 — 레이아웃의 높이 0 칸(단축키·double-ctrl.exe 를 받음)과 팝업(`props.role = "panel"`, `kind: "window"` 라 키보드를 안 뺏음). 상태는 `session.js` 모듈 변수로 같이 본다(같은 mod 의 사본은 모듈을 함께 씀). `shared` 엔 Voice 버튼이 볼 켜짐 여부와 설정만 둔다 — 받아쓴 글을 디스크에 남기지 않으려고.
+- 한 번 듣기 = `dictation.exe` 한 번. mod → 프로그램 신호는 `data/dictation/<id>.ctl`(run·stop·cancel, 1초마다 다시 써서 살아 있음을 알림), 프로그램 → mod 는 `<id>.json`(임시 글·소리 크기), 마지막 글은 표준 출력. 끝나면 둘 다 지운다. 포트를 안 여는 것은 다른 프로그램·웹 페이지가 마이크를 켜지 못하게.
+- 함정(실측): ① 앱이 `.ctl` 을 다시 쓰는 순간 파일이 잠깐 없다 → 없다고 바로 취소하면 글이 사라진다(8초 소식 없을 때만 취소). ② 클립보드에 쓴 직후 `terminal.paste` 는 10번 중 2번 통째로 버려진다(다른 프로그램이 클립보드를 잡음) → 0.2초 쉬고 읽어 확인한 뒤 붙여넣기. ③ Enter 없이 글만 넣는 앱 명령은 없다(`hc send` 는 Enter 를 누름). ④ cpal 은 가벼운 Xrun 도 오류로 준다.
+- 오른쪽 Ctrl 두 번: `keys.json` 으로는 두 번 누르기·왼쪽/오른쪽을 못 가린다. 한국어 자판 설정(kbd101a)은 오른쪽 Ctrl 을 '한자' 키로 바꾸므로 키 이름이 아니라 자판 번호(E0 1D)로 본다. `double-ctrl.exe` 는 자기를 띄운 앱 창이 앞에 있을 때만 `tap` 을 찍고 끝나고, mod 가 다시 띄운다(exec 한도 10분이라 9분마다 `again`, 앱이 꺼지면 스스로 끝남).
+- 도는 exe 는 못 덮으므로 설치는 이름을 바꿔 치우고(`*.old`) 새로 놓는다. 단축키는 이미 걸려 있으면(사용자가 바꾼 키 포함) 안 건드리고, Ctrl+Shift+M 을 다른 데 쓰면 안 건다.
+
 ## 예전 ccd-key (0.9.0 에 뺌)
 
 Ctrl+N 을 mod(`ccd-key.new`)가 받아 `tab.new {argv: claude --dangerously-skip-permissions}` 로 열었다. mod 파일을 다시 쓰거나 앱을 오래 켜 두면 키가 안 닿는 일이 잦아 뺐다. `install_newtab_key.py` 가 단축키(`ccd-key.new`)·레이아웃 칸·`mods/ccd-key/` 를 치우고 Ctrl+N 을 앱 자체 `tab.new` 로 건다. **키를 먼저 옮기고 칸을 뺀다** — 단축키가 mod 를 가리키는 동안엔 앱이 칸을 스스로 다시 넣는다.

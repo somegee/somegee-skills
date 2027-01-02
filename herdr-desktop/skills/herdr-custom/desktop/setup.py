@@ -11,7 +11,7 @@
   python setup.py --remove                          # 전부 되돌림
   python setup.py --choices --json                  # 고르기 화면용: 묶음별 기능·지금 상태·추천·함께 필요한 기능 (아무것도 안 바꿈)
 
-기능 이름: title-sync, image-paste, my-agents, resume-all, claude-notes, claude-branch, my-files, my-tabs, newtab-key, nav-history, my-spaces, app-settings
+기능 이름: title-sync, image-paste, my-agents, resume-all, claude-notes, claude-branch, dictation, my-files, my-tabs, newtab-key, nav-history, my-spaces, app-settings
 기능 하나만 볼 땐 scripts/install_<…>.py --status / --dry-run 도 된다. 언제 무엇을 돌릴지는 SKILL.md 2갈래(2-3 행동 가이드).
 """
 from __future__ import annotations
@@ -49,7 +49,7 @@ class Feature(NamedTuple):
 
 # nav-history 도 my-tabs 보다 먼저(맨 위 띠가 있으면 my-tabs 가 탭 줄의 창 버튼을 끈다).
 # 순서 중요: title-sync 가 기본 레이아웃을 my-main 으로 복제·전환한다.
-# resume-all·claude-notes·claude-branch 가 my-tabs 보다 먼저 — 그 mod 가 있어야 my-tabs 의 Resume·Notes·Branch 버튼이 그걸 연다.
+# resume-all·claude-notes·claude-branch·dictation 이 my-tabs 보다 먼저 — 그 mod 가 있어야 my-tabs 의 Resume·Notes·Branch·Voice 버튼이 그걸 연다.
 FEATURES = [
     Feature("title-sync", "install_title_sync", "/rename 하면 상단 탭 이름이 따라감 (+ 기본 레이아웃을 my-main 으로 복제)",
             "Claude 탭에서 /rename 테스트 → 2초쯤 뒤 상단 탭 이름이 '테스트'"),
@@ -63,6 +63,9 @@ FEATURES = [
             "Claude 탭을 누른 채 우상단 Notes → 오른쪽 패널에 그 세션 notes 탭 / 다른 공간의 Claude 탭을 눌러도 패널은 열린 채 2초 안에 그 세션 노트로 / Notes 한 번 더 → 접힘"),
     Feature("claude-branch", "install_claude_branch", "우상단 Branch: 보고 있는 Claude 세션을 새 탭에 갈래로(claude --resume --fork-session, 지금 탭은 원래 세션 그대로)",
             "Claude 탭을 누른 채 우상단 Branch → 바로 오른쪽 새 탭에 같은 대화가 '<원래 이름>_br' 이름으로 열림(새 세션 id) / 원래 탭은 그대로 이어서 쓸 수 있음 / 셸 탭에서 누르면 까닭이 뜸"),
+    Feature("dictation", "install_dictation", "말로 쓰기: 오른쪽 Ctrl 두 번(또는 Ctrl+Shift+M·우상단 Voice)으로 켜면 팝업에 파동과 받아쓴 글, 다시 누르면 보고 있는 세션에 입력(Enter 는 안 누름). 받아쓰기는 PC 안에서만(tinyasr, 처음 한 번 모델 38MB 받음)",
+            "터미널 탭을 보며 오른쪽 Ctrl 을 0.5초 안에 두 번 → 오른쪽 위 팝업 '듣고 있습니다' → 말하면 파동이 움직이고 글이 나옴 → 다시 두 번 → 그 터미널에 글이 들어감(Enter 는 안 눌림) / 팝업 x → 버림 / 팝업 「단축키 변경」 → 새 키를 누르거나 오른쪽 Ctrl 두 번을 끔·켬",
+            takes_key=True),
     Feature("my-files", "install_my_files", "오른쪽 Files 패널: 경로 입력으로 이동 + 파일 클릭 = 기본 프로그램으로 열기 + 원격(mac·Linux) 파일 받기·바뀌면 자동으로 따라 받기 + 우클릭 메뉴",
             "오른쪽 Files 위 입력 칸에 폴더 경로 + Enter → 그 폴더가 맨 위, 제목 옆 '⟲ 탭 폴더'로 되돌아감 / 이 PC 파일 클릭 → 기본 프로그램으로 열림 / 맥미니 등 원격 탭에서 HTML 클릭 → 저장 창(처음엔 Downloads) → 받으면 줄 옆 ⟳ → 다시 클릭 → 열림 / 원격에서 그 파일을 고치면 3초 안에 '바뀐 파일을 받았습니다' 알림 → 열어 둔 브라우저에서 F5 / 줄 우클릭 → 받기·다른 위치로 받기·폴더에서 보기·따라가기 끄기·글자 미리보기·전체 경로 복사"),
     Feature("nav-history", "install_nav_history", "마우스 뒤로·앞으로 옆 버튼과 맨 위 띠 왼쪽 ← → 아이콘으로 방금 보던 세션·탭·공간으로 이동 (원본 dawidope/herdr-nav-history 0.2.0, 앱 0.1.16+). 띠가 시스템 제목 표시줄 자리를 대신하고 창 버튼도 그림",
@@ -78,6 +81,7 @@ FEATURES = [
             "앱 화면이 어두운 테마 (안 바뀌면 앱을 다시 켜기)"),
 ]
 ALIASES = {"files": "my-files", "파일": "my-files", "ctrl+n": "newtab-key", "ccd-key": "newtab-key", "title": "title-sync", "resume": "resume-all", "notes": "claude-notes", "branch": "claude-branch",
+           "voice": "dictation", "음성": "dictation", "말로쓰기": "dictation", "말로 쓰기": "dictation", "받아쓰기": "dictation",
            "settings": "app-settings", "설정": "app-settings", "nav": "nav-history", "back": "nav-history", "뒤로": "nav-history", "마우스": "nav-history"}
 BY_NAME = {f.name: f for f in FEATURES}
 
@@ -86,13 +90,13 @@ BY_NAME = {f.name: f for f in FEATURES}
 # 묶음 이름은 질문 머리표(12자 이하), SHORT 는 선택지 이름(다섯 낱말 이하).
 GROUPS = [
     ("화면", ("my-tabs", "my-spaces", "my-agents", "title-sync")),
-    ("우상단 버튼", ("resume-all", "claude-branch")),
+    ("우상단 버튼", ("resume-all", "claude-branch", "dictation")),
     ("오른쪽 패널", ("claude-notes", "my-files")),
     ("키·설정", ("image-paste", "newtab-key", "nav-history", "app-settings")),
 ]
 SHORT = {
     "my-tabs": "상단 탭 바", "my-spaces": "좌상단 Spaces 펼치기", "my-agents": "사이드바 세 칸 스위치·Agents",
-    "title-sync": "/rename → 탭 이름", "resume-all": "Resume 버튼: 세션 이어하기", "claude-notes": "Notes 버튼: 노트 패널", "claude-branch": "Branch 버튼: 세션 갈래", "my-files": "Files: 원격 받기·열기",
+    "title-sync": "/rename → 탭 이름", "resume-all": "Resume 버튼: 세션 이어하기", "claude-notes": "Notes 버튼: 노트 패널", "claude-branch": "Branch 버튼: 세션 갈래", "dictation": "말로 쓰기(오른쪽 Ctrl 두 번)", "my-files": "Files: 원격 받기·열기",
     "image-paste": "Ctrl+V(macOS Cmd+V)·Ctrl+Shift+V 그림 붙여넣기", "newtab-key": "Ctrl+N 새 터미널 탭", "nav-history": "마우스 뒤로·앞으로 세션 이동",
     "app-settings": "어두운 화면·통계 끔",
 }
@@ -104,6 +108,7 @@ BLURB = {
     "resume-all": "재부팅 뒤 셸만 남은 Claude 세션들을 우상단 Resume 으로 한 번에 이어합니다.",
     "claude-notes": "우상단 Notes 로 보고 있는 Claude 세션의 notes 를 오른쪽 패널에서 봅니다.",
     "claude-branch": "우상단 Branch 로 보고 있는 Claude 세션을 새 탭에 갈래로 복사해 엽니다.",
+    "dictation": "오른쪽 Ctrl 을 두 번 누르고 말하면 글로 바꿔 보고 있는 세션에 넣습니다(PC 안에서만 받아쓰고 Enter 는 안 누름).",
     "my-files": "오른쪽 Files 패널에서 경로로 바로 가고, 파일을 눌러 기본 프로그램으로 열고, 원격 기기 파일은 이 PC 로 받아 바뀌면 따라 받습니다.",
     "my-tabs": "상단 탭을 다듬습니다(탭 이름·끌 때 점선·x 두 번 눌러 닫기·우상단 버튼 자리).",
     "newtab-key": "Ctrl+N 으로 새 터미널 탭을 엽니다.",
@@ -116,9 +121,11 @@ BLURB = {
 ALL_PLATFORMS = (platforms.WINDOWS, platforms.MACOS)
 SUPPORT = {
     "newtab-key": (platforms.WINDOWS,),
+    "dictation": (platforms.WINDOWS,),
 }
 UNSUPPORTED_WHY = {
     ("newtab-key", platforms.MACOS): "macOS 앱 기본 Cmd+T 가 새 탭 — Ctrl+N 은 터미널(Claude 입력 기록)에 남겨 둠",
+    ("dictation", platforms.MACOS): "마이크를 듣는 프로그램을 Windows 용만 빌드해 둠",
 }
 
 
@@ -132,7 +139,7 @@ def unsupported_status(name: str) -> fl.Status:
 
 
 # 이 기능의 버튼이 들어가 있는 곳 — 같이 깔리지 않으면 눌러 볼 데가 없다
-NEEDS = {"resume-all": ("my-tabs",), "claude-notes": ("my-tabs",), "claude-branch": ("my-tabs",), "nav-history": ("my-tabs",)}
+NEEDS = {"resume-all": ("my-tabs",), "claude-notes": ("my-tabs",), "claude-branch": ("my-tabs",), "dictation": ("my-tabs",), "nav-history": ("my-tabs",)}
 
 
 def pick(names: str) -> list:
@@ -352,7 +359,7 @@ def report(chosen, changed, held, failed, after, touched) -> None:
     if not_latest:
         print("아직 최신 아님:", ", ".join(not_latest))
     print("바뀐 파일:", ", ".join(fl.rel(p) for p in touched) or "없음")
-    linked = [n for n in ("resume-all", "claude-notes", "claude-branch", "nav-history") if n in changed]
+    linked = [n for n in ("resume-all", "claude-notes", "claude-branch", "dictation", "nav-history") if n in changed]
     if linked and "my-tabs" not in chosen and any("my-tabs" in fl.rel(p) for p in touched):
         print("  (my-tabs 는 %s 이 버튼 연결을 맞추느라 같이 다시 만들었습니다)" % "·".join(linked))
     print(app_line())
@@ -388,7 +395,7 @@ def remove() -> None:
     from install_title_sync import app_exe
     subprocess.run([app_exe(), "do", "layout.switch", json.dumps({"name": "main"})])
     print("\n기본 레이아웃(main)으로 전환함. 복제본(layouts/my-main.json, mods/my-agents, mods/my-tabs, mods/my-spaces, mods/my-files)은 남겨 둠 —"
-          " 완전히 지우려면 README 의 '완전 삭제' 참고. (mods/resume-all·claude-notes·claude-branch 는 지움)")
+          " 완전히 지우려면 README 의 '완전 삭제' 참고. (mods/resume-all·claude-notes·claude-branch·dictation 은 지움)")
 
 
 def main() -> int:
