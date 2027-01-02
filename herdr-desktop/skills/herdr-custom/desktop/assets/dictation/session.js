@@ -1,6 +1,6 @@
 // 말로 쓰기 한 번 = dictation.exe 한 번. 소리와 글은 이 PC 밖으로 나가지 않는다.
 // 상태는 이 모듈에 두고 보이지 않는 칸(조종)과 팝업이 같이 본다.
-import { appHome, closeOverlay, exec, focused, notify, openOverlay, readTextFile, run, setShared, shared } from "herdr";
+import { appHome, closeOverlay, exec, focused, notify, openOverlay, readTextFile, setShared, shared } from "herdr";
 import * as fs from "fs/promises";
 
 export const MOD = "dictation";
@@ -8,7 +8,6 @@ export const PANEL_WIDTH = 460;
 const POLL_MS = 100;
 const BEAT_MS = 1000;
 const EXEC_TIMEOUT_MS = 400000; // dictation.exe 는 5분이면 스스로 멈춘다
-const CLIPBOARD_BACK_MS = 1500; // 앱이 클립보드를 읽어 넣는 데 0.1~0.4초 걸린다(실측)
 const CLIPBOARD_SETTLE_MS = 200;
 const COPY_TRIES = 3;
 const MESSAGE_MS = 2500;
@@ -16,7 +15,7 @@ const ON_KEY = "dictation.on"; // 탭 줄 Voice 버튼이 보고 강조한다
 
 const IDLE = { phase: "idle", text: "", levels: [], seconds: 0, silent: false, message: null };
 let state = IDLE;
-let session = null; // 지금 듣는 한 번: { request: null | "stop" | "cancel" }
+let session = null; // 지금 듣는 한 번: { request: null | "stop\n<터미널>" | "cancel" }
 let overlay = null;
 let panelAt = null;
 
@@ -45,8 +44,14 @@ export function reset() {
 
 export function toggle(cx) {
   if (!session) start(cx);
-  else if (!session.request) session.request = "stop"; // 버리는 중이면 그대로 버린다
+  else if (!session.request) session.request = stopRequest(targetTerminal(focused())); // 버리는 중이면 그대로 버린다
 }
+
+/** 칸에 다른 터미널을 잠깐 바꿔 띄웠으면(terminal.show) 화면에 보이는 그쪽 */
+export const targetTerminal = (f) => f?.shown ?? f?.terminal ?? null;
+
+/** 누른 순간 보고 있던 터미널을 같이 알려 dictation.exe 가 글을 바로 넣게 한다(클립보드를 안 거침, Enter 없음) */
+export const stopRequest = (terminal) => (terminal ? `stop\n${terminal}` : "stop");
 
 /** 버리고 닫는다 */
 export function cancel() {
@@ -145,8 +150,16 @@ async function finish(cx, result) {
   if (problem || !result.text) return showMessage(cx, problem ?? "말소리를 듣지 못했습니다");
   closePanel();
   state = IDLE;
-  if (result.unasked) return keep(cx, result.text, result.unasked);
-  await type(cx, result.text);
+  const why = whyKept(result);
+  if (why) await keep(cx, result.text, why);
+}
+
+/** 터미널에 못 들어간 까닭. 들어갔으면 null */
+export function whyKept({ typed, unasked, untyped, unsure }) {
+  if (typed) return null;
+  if (unasked) return unasked; // 사람이 멈춘 게 아니면 지금 보는 창이 넣을 곳이 아닐 수 있다
+  if (unsure) return `들어갔는지 확인하지 못했습니다(${unsure}). 터미널을 먼저 보세요`;
+  return untyped ? `터미널에 넣지 못했습니다(${untyped})` : "보고 있는 터미널이 없습니다";
 }
 
 async function showMessage(cx, message) {
@@ -158,7 +171,7 @@ async function showMessage(cx, message) {
   closePanel();
 }
 
-/** 쓴 직후엔 클립보드 기록 같은 다른 프로그램이 잡고 있어 붙여넣기가 통째로 버려진다(10번 중 2번, 0.1초 쉬면 0번) */
+/** 클립보드 기록 같은 다른 프로그램이 잡고 있으면 안 써질 때가 있어 읽어서 확인한다 */
 async function copy(cx, text) {
   for (let i = 0; i < COPY_TRIES; i++) {
     cx.write_to_clipboard(text);
@@ -168,18 +181,8 @@ async function copy(cx, text) {
   return false;
 }
 
-/** 터미널에 넣지 않고 클립보드에 둔다 — 사람이 멈춘 게 아니면 지금 보는 창이 넣을 곳이 아닐 수 있다 */
+/** 터미널에 못 넣은 글을 잃지 않게 클립보드에 둔다 */
 async function keep(cx, text, why) {
   if (!(await copy(cx, text))) throw new Error("클립보드를 쓸 수 없습니다");
   notify({ title: `${why}. 받아쓴 글은 클립보드에 있습니다`, body: text.slice(0, 120), level: "warning", timeout: 15000 });
-}
-
-/** 지금 보고 있는 터미널에 붙여 넣는다. Enter 는 누르지 않는다(잘못 들은 말이 바로 실행되지 않게) */
-async function type(cx, text) {
-  if (!focused()?.terminal) return keep(cx, text, "보고 있는 터미널이 없습니다");
-  const before = cx.read_from_clipboard();
-  if (!(await copy(cx, text))) throw new Error("클립보드를 쓸 수 없습니다");
-  run("terminal.paste");
-  await cx.sleep(CLIPBOARD_BACK_MS);
-  if (before !== undefined && cx.read_from_clipboard() === text) await copy(cx, before); // 그사이 다른 것을 복사했으면 그대로 둔다
 }
